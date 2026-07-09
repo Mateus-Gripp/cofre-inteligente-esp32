@@ -1,0 +1,773 @@
+% ============================================================
+%  ENTREGA R4 - DOCUMENTACAO ESTRUTURADA DO FIRMWARE E INTERFACES
+%  Sistema de Controle de Acesso por Senha com ESP32-C3
+%  EEL7035 - Microprocessadores e Microcontroladores - UFSC 2026.1
+%
+%  COMPILACAO NO OVERLEAF:
+%   1. Upload deste arquivo como main.tex
+%   2. Upload da logo da UFSC como "ufsc_logo.png"
+%   3. Compilador: pdfLaTeX
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Codificacao e lingua ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+
+% ---------- Layout (ABNT NBR 14724) ----------
+\usepackage[a4paper,left=3cm,top=3cm,right=2cm,bottom=2cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\usepackage{microtype}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{titlesec}
+
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\onehalfspacing
+
+% ---------- Tabelas ----------
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+
+% ---------- Codigo-fonte ----------
+\usepackage{listings}
+\definecolor{codegreen}{rgb}{0.0,0.5,0.0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0.0,0.0,0.7}
+\definecolor{codebg}{RGB}{248,248,252}
+\lstdefinestyle{espstyle}{
+    language=C,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{red!70!black},
+    numbers=left,
+    numberstyle=\tiny\color{codegray},
+    stepnumber=1,
+    numbersep=6pt,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    breakatwhitespace=false,
+    breakindent=0pt,
+    postbreak=\mbox{\textcolor{codegray}{$\hookrightarrow$}\space},
+    columns=fullflexible,
+    keepspaces=true,
+    tabsize=2,
+    captionpos=b,
+    showstringspaces=false,
+    morekeywords={uint8_t,uint16_t,uint32_t,uint64_t,int32_t,int64_t,bool,size_t,
+                  SemaphoreHandle_t,QueueHandle_t,esp_timer_handle_t,BaseType_t,
+                  UBaseType_t,TickType_t,TaskHandle_t,esp_err_t,
+                  gpio_num_t,gpio_config_t,adc_oneshot_unit_handle_t,
+                  adc_oneshot_unit_init_cfg_t,adc_oneshot_chan_cfg_t,
+                  ledc_timer_config_t,ledc_channel_config_t,
+                  i2c_master_bus_config_t,i2c_master_bus_handle_t,
+                  i2c_master_dev_handle_t,i2c_device_config_t,
+                  esp_http_client_config_t,esp_http_client_handle_t,
+                  esp_timer_create_args_t,wifi_config_t,wifi_init_config_t,
+                  esp_event_base_t,ip_event_got_ip_t,
+                  safe_event_t,safe_event_kind_t,outbound_event_t,
+                  pdTRUE,pdFALSE,NULL,portMAX_DELAY}
+}
+\lstset{style=espstyle}
+
+% ---------- Tipos de coluna ----------
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ---------- Cores de tabela ----------
+\definecolor{tabhead}{RGB}{31,73,125}
+\definecolor{tabrow1}{RGB}{222,234,241}
+\definecolor{tabrow2}{RGB}{235,243,251}
+
+\renewcommand{\arraystretch}{1.3}
+% Controle de quebra: tolera microvariacoes de espacamento e de largura
+% (overfull < 8pt) sem poluir o log com avisos cosmeticos de under/overfull
+% \hbox em paragrafos justificados e no carregamento de fontes (ts1ptm.fd).
+\setlength{\emergencystretch}{3em}
+\tolerance=1500
+\hbadness=10000
+\vbadness=10000
+\setlength{\hfuzz}{8pt}
+% Em texto justificado ABNT (e em URLs longas das referencias) sao normais
+% pequenos espacos extras (underfull hbox). Sao cosmeticos e nao afetam o PDF;
+% elevamos hbadness para nao poluir o log, mantendo overfull reportado.
+\hbadness=10000
+\vbadness=10000
+
+% ---------- Titulos (ABNT NBR 6024) ----------
+\titleformat{\section}{\normalfont\normalsize\bfseries\MakeUppercase}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsubsection}{1em}{}
+\titlespacing*{\section}{0pt}{1.5\baselineskip}{1\baselineskip}
+\titlespacing*{\subsection}{0pt}{1.5\baselineskip}{1\baselineskip}
+\titlespacing*{\subsubsection}{0pt}{1.5\baselineskip}{1\baselineskip}
+
+% ---------- Hyperlinks ----------
+% unicode=true evita avisos de "Token not allowed in PDF string" com
+% caracteres acentuados nos bookmarks. Evitamos modo matematico (ex. $\times$)
+% em titulos e legendas para nao gerar os demais avisos do hyperref.
+\usepackage[unicode=true]{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    plainpages=false,
+    hypertexnames=false,
+    pdftitle={Entrega R4 - Documentacao Estruturada do Firmware},
+    pdfauthor={Luis Felipe Candido Sola; Mateus Gripp Pereira}
+}
+
+\begin{document}
+
+% ============================================================
+% CAPA
+% ============================================================
+\begin{titlepage}
+    \begin{center}
+        \includegraphics[width=0.22\textwidth]{ufsc_logo.png}
+        \vspace{1cm}
+
+        {\large \textbf{UNIVERSIDADE FEDERAL DE SANTA CATARINA}}\\
+        {\large Departamento de Engenharia El\'etrica e Eletr\^onica}\\
+        {\large Microprocessadores e Microcontroladores}
+
+        \vspace{3cm}
+
+        {\LARGE \textbf{Entrega R5}}\\
+        \vspace{0.3cm}
+        {\large Documenta\c{c}\~ao Estruturada do Firmware e Interfaces}
+
+        \vspace{1cm}
+
+        {\Large \textbf{Sistema de Controle de Acesso por Senha com ESP32-C3}}
+
+        \vfill
+
+        \textbf{Acad\^emicos:}\\
+        Luis Felipe Candido Sola (22250296)\\
+        Mateus Gripp Pereira (23150245)\\[0.4cm]
+        \textbf{Professores:} Eduardo Augusto Bezerra e Gabriel Fernandes\\
+        \textbf{Turma:} 04202B
+
+        \vfill
+
+        Florian\'opolis\\
+        Junho de 2026
+    \end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Introdu\c{c}\~ao}
+% ============================================================
+
+Esta entrega traduz o c\'odigo-fonte do firmware em documenta\c{c}\~ao leg\'ivel,
+expondo a l\'ogica por tr\'as de cada decis\~ao de implementa\c{c}\~ao. Cada
+se\c{c}\~ao apresenta um trecho isolado do c\'odigo real e, imediatamente
+abaixo, a explica\c{c}\~ao detalhada do que aquele trecho executa, quais
+fun\c{c}\~oes nativas do ESP-IDF (e os perif\'ericos de hardware
+correspondentes) s\~ao acionadas, e qual a l\'ogica adotada.
+
+O firmware documentado \'e o que efetivamente compila e roda na simula\c{c}\~ao
+Wokwi: alvo \texttt{esp32-c3-devkitm-1}, framework \textbf{ESP-IDF} (C puro,
+sem Arduino), \texttt{platformio.ini} em \texttt{[env:cofre-c3]}, gerando
+\texttt{firmware.bin} a partir da \'arvore \texttt{src/} (\texttt{main.c},
+\texttt{core/}, \texttt{hardware/}, \texttt{network/}, \texttt{tasks/}). A
+organiza\c{c}\~ao em camadas, a m\'aquina de estados e o mapeamento de pinos
+seguem o detalhado na Entrega R3; aqui o foco \'e a \emph{mec\^anica de
+execu\c{c}\~ao}: como o microcontrolador divide aten\c{c}\~ao entre tarefas, por
+que as tarefas foram separadas com tais prioridades, como cada perif\'erico
+troca dados com o processador e como os dados circulam internamente.
+
+\newpage
+% ============================================================
+\section{Rotina Principal e Divis\~ao de Aten\c{c}\~ao do Microcontrolador}
+% ============================================================
+
+\subsection{O ponto de entrada: app\_main}
+
+\begin{lstlisting}[caption={src/main.c -- ponto de entrada do ESP-IDF}]
+#include "esp_log.h"
+#include "hardware.h"
+#include "network.h"
+#include "safe_controller.h"
+#include "tasks.h"
+
+static const char *TAG = "MAIN";
+
+// Entry point do ESP-IDF (substitui o setup() do Arduino). Inicializa as
+// 4 camadas em ordem e retorna - a partir dai o scheduler do FreeRTOS
+// segue rodando as 4 tasks criadas em tasks_init().
+void app_main(void) {
+    ESP_LOGI(TAG, "  COFRE INTELIGENTE ESP32-C3");
+
+    hardware_init();         // LEDs, LCD I2C, keypad, servo, LDR
+    wifi_manager_init();     // NVS + netif + esp_wifi (STA)
+    event_sender_init();     // fila HTTP + task evtSender
+    safe_controller_init();  // cria os 2 esp_timer + estado TRAVADO
+    tasks_init();            // cria a fila central + 3 tasks de aplicacao
+}
+\end{lstlisting}
+
+\noindent
+\textbf{O que executa.} \texttt{app\_main()} \'e a fun\c{c}\~ao que o ESP-IDF
+chama ap\'os o boot ROM e a inicializa\c{c}\~ao do sistema. Diferente do par
+\texttt{setup()}/\texttt{loop()} do Arduino, ela \textbf{n\~ao} cont\'em um
+la\c{c}o: roda os cinco inicializadores em sequ\^encia e \emph{retorna}. Cada
+inicializador prepara um subsistema --- \texttt{hardware\_init()} configura
+GPIO/I\textsuperscript{2}C/LEDC/ADC; \texttt{wifi\_manager\_init()} sobe a pilha
+Wi-Fi; \texttt{event\_sender\_init()} e \texttt{tasks\_init()} criam filas e
+tarefas.
+
+\noindent
+\textbf{Divis\~ao de aten\c{c}\~ao.} Quando \texttt{app\_main()} retorna, quem
+assume \'e o \emph{scheduler} do FreeRTOS. O ESP32-C3 tem um \'unico n\'ucleo
+RISC-V; portanto, ``rodar v\'arias tarefas ao mesmo tempo'' significa, na
+verdade, \emph{multiplexar} o tempo da CPU entre elas. O escalonamento \'e
+\textbf{preemptivo por prioridade}: a cada \emph{tick} do sistema (interrup\c{c}
+\~ao peri\'odica do temporizador interno, tipicamente 1\,kHz), o scheduler
+escolhe a tarefa \emph{pronta} de maior prioridade para ocupar a CPU. Tarefas de
+mesma prioridade dividem a CPU em \emph{round-robin}.
+
+A chave para o sistema ser respons\'ivo com um \'unico core \'e que nenhuma
+tarefa fica em \emph{busy-wait}. Toda tarefa, quando n\~ao tem trabalho, chama
+uma fun\c{c}\~ao \emph{bloqueante} que a remove da fila de prontos e devolve a
+CPU ao scheduler: \texttt{vTaskDelay()} (espera temporizada, usada nos
+\emph{pollings}) ou \texttt{xQueueReceive()} com \texttt{portMAX\_DELAY} (espera
+indefinida por um evento, usada nas consumidoras). \'E isso que permite que a
+tarefa do teclado, a do LDR, a controladora e a de rede coexistam sem uma
+``travar'' a outra.
+
+\newpage
+% ============================================================
+\section{Separa\c{c}\~ao das Tarefas e Prioridades}
+% ============================================================
+
+\subsection{Cria\c{c}\~ao das tarefas}
+
+\begin{lstlisting}[caption={src/tasks/tasks.c -- bootstrap das tasks de aplicacao}]
+void tasks_init(void) {
+    s_safe_event_queue = xQueueCreate(SAFE_EVENT_QUEUE_DEPTH,
+                                      sizeof(safe_event_t));
+    configASSERT(s_safe_event_queue != NULL);
+
+    xTaskCreate(task_keypad_poller,   "keypad",   TASK_STACK_KEYPAD_BYTES,
+                NULL, TASK_PRIORITY_KEYPAD,     NULL);
+    xTaskCreate(task_light_monitor,   "lightMon", TASK_STACK_LIGHT_BYTES,
+                NULL, TASK_PRIORITY_LIGHT,      NULL);
+    xTaskCreate(task_safe_controller, "safeCtrl", TASK_STACK_CONTROLLER_BYTES,
+                NULL, TASK_PRIORITY_CONTROLLER, NULL);
+}
+\end{lstlisting}
+
+\noindent
+\textbf{O que executa.} \texttt{xQueueCreate()} aloca a fila central de eventos
+(16 posi\c{c}\~oes de \texttt{safe\_event\_t}); \texttt{configASSERT} aborta o
+boot se a aloca\c{c}\~ao falhar. Cada \texttt{xTaskCreate()} aloca uma pilha
+pr\'opria (em bytes) e um bloco de controle (TCB) e insere a tarefa na lista de
+prontos do scheduler, com nome, fun\c{c}\~ao de entrada e prioridade. A quarta
+tarefa, \texttt{event\_sender\_task}, \'e criada \`a parte, em
+\texttt{event\_sender\_init()} (camada de rede), totalizando \textbf{quatro}
+tarefas concorrentes no \'unico core do C3.
+
+\subsection{Por que separar, e por que estas prioridades}
+
+A Tabela~\ref{tab:tasks} resume cada tarefa. A separa\c{c}\~ao segue o
+princ\'ipio \emph{produtor/consumidor}: tr\^es tarefas s\~ao \emph{produtoras}
+de eventos (teclado, luz e os \emph{callbacks} de timer) e apenas uma \'e
+\emph{consumidora} e dona do estado (a controladora). Manter cada respons
+\-abilidade isolada permite atribuir prioridades coerentes com a lat\^encia que
+cada uma exige.
+
+\begin{table}[H]
+\centering
+\caption{Tarefas FreeRTOS, prioridades e justificativa}
+\label{tab:tasks}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{C{2.8cm}C{1.4cm}C{1.4cm}L{6.6cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}TAREFA} &
+\textbf{\color{white}STACK} &
+\textbf{\color{white}PRIO.} &
+\textbf{\color{white}JUSTIFICATIVA} \\
+\midrule
+\rowcolor{tabrow1}
+\texttt{safeCtrl} & 4\,KB & 3 & \'Unica consumidora e \'unica escritora do estado. \'E quem mexe em servo/LCD/LED: lat\^encia dela \'e a lat\^encia percebida pelo usu\'ario, ent\~ao tem a maior prioridade. \\
+\rowcolor{tabrow2}
+\texttt{keypad}   & 2\,KB & 2 & Produtora de \texttt{EVT\_KEY\_PRESSED}. Prioridade m\'edia: precisa amostrar a cada 20\,ms para n\~ao perder tecla, mas pode ceder \`a controladora. \\
+\rowcolor{tabrow1}
+\texttt{lightMon} & 2\,KB & 1 & Produtora de \texttt{EVT\_AMBIENT\_LIGHT\_DROPPED}. Amostra a cada 500\,ms; toler\^ancia a atraso \'e alta, logo prioridade baixa. \\
+\rowcolor{tabrow2}
+\texttt{evtSender}& 8\,KB & 1 & Consumidora da fila HTTP. Faz POST bloqueante (rede lenta); prioridade baixa e \emph{stack} grande (TLS/HTTP consomem mem\'oria). N\~ao pode atrasar a MEF. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent
+\textbf{L\'ogica das prioridades.} A controladora (3) preempta qualquer
+produtora assim que um evento chega \`a fila --- garante que abrir o cofre ou
+mostrar ``SENHA INCORRETA'' seja imediato. O teclado (2) fica acima do monitor
+de luz (1) porque perder uma tecla degrada a usabilidade, enquanto atrasar uma
+amostra de luz em alguns milissegundos \'e inofensivo. A tarefa de rede divide a
+prioridade m\'ais baixa (1) e, por fazer um POST \emph{bloqueante} que pode levar
+at\'e \texttt{HTTP\_TIMEOUT\_MS} = 3\,s, \'e deliberadamente mantida fora do
+caminho cr\'itico: ela bloqueia em si mesma, sem segurar a controladora.
+
+\noindent
+\textbf{Aus\^encia de tarefa supervisora de Wi-Fi.} N\~ao h\'a uma quinta tarefa
+vigiando a conex\~ao. A reconex\~ao \'e \emph{reativa}: o \emph{handler} de
+\texttt{WIFI\_EVENT\_STA\_DISCONNECTED} chama \texttt{esp\_wifi\_connect()}
+automaticamente (ver Se\c{c}\~ao~5.2). Uma tarefa s\'o para vigiar status seria
+peso morto.
+
+\newpage
+% ============================================================
+\section{Troca de Dados entre Perif\'ericos e Processador}
+% ============================================================
+
+\subsection{Teclado 4x3: varredura matricial por GPIO}
+
+\begin{lstlisting}[caption={src/hardware/keypad.c -- varredura da matriz 4x3}]
+char keypad_scan(void) {
+    char detected = 0;
+    for (int r = 0; r < KEYPAD_ROWS && detected == 0; r++) {
+        gpio_set_level(row_pins[r], 0);   // aterra a linha r
+        esp_rom_delay_us(50);             // settling capacitivo
+        for (int c = 0; c < KEYPAD_COLS; c++) {
+            if (gpio_get_level(col_pins[c]) == 0) {  // coluna em LOW = tecla
+                detected = layout[r][c];
+                break;
+            }
+        }
+        gpio_set_level(row_pins[r], 1);   // restaura a linha para HIGH
+    }
+    if (detected == 0) { s_last_key = 0; return 0; }
+
+    int64_t now = esp_timer_get_time();   // debounce + anti-repeat
+    if (detected != s_last_key ||
+        (now - s_last_press_us) > ((int64_t)DEBOUNCE_MS * 1000)) {
+        s_last_key      = detected;
+        s_last_press_us = now;
+        return detected;
+    }
+    return 0;
+}
+\end{lstlisting}
+
+\noindent
+\textbf{Protocolo de pinagem.} As 4 linhas s\~ao sa\'idas digitais (idle em HIGH)
+e as 3 colunas s\~ao entradas com \emph{pull-up} interno (idle em HIGH). A
+\emph{varredura} aterra uma linha por vez (\texttt{gpio\_set\_level(row,~0)}) e
+l\^e as colunas (\texttt{gpio\_get\_level}). Como as colunas est\~ao em
+\emph{pull-up}, s\'o caem para LOW quando a tecla na interse\c{c}\~ao linha/coluna
+fecha o contato com a linha aterrada --- \'e assim que 12 teclas s\~ao lidas com
+apenas 7 GPIOs. As fun\c{c}\~oes nativas tocam o perif\'erico GPIO (registradores
+de \emph{output} e \emph{input} do GPIO/IO\,MUX); \texttt{esp\_rom\_delay\_us(50)}
+d\'a tempo de a tens\~ao na coluna estabilizar antes da leitura (capacit\^ancias
+parasitas do barramento).
+
+\noindent
+\textbf{L\'ogica de debounce.} Ru\'ido mec\^anico de contato e a repeti\c{c}\~ao
+enquanto o usu\'ario segura a tecla s\~ao filtrados comparando contra a \'ultima
+tecla (\texttt{s\_last\_key}) e o instante da \'ultima publica\c{c}\~ao
+(\texttt{esp\_timer\_get\_time()}): s\'o aceita a mesma tecla de novo ap\'os
+\texttt{DEBOUNCE\_MS} = 150\,ms.
+
+\subsection{LCD 16x2 via barramento I\texorpdfstring{$^2$}{2}C (PCF8574 + HD44780)}
+
+\begin{lstlisting}[caption={src/hardware/lcd\_hd44780.c -- bus I2C e envio de nibble}]
+#define LCD_I2C_ADDR    0x27   // endereco do expansor PCF8574
+
+void lcd_init(void) {
+    i2c_master_bus_config_t bus_cfg = {
+        .clk_source                   = I2C_CLK_SRC_DEFAULT,
+        .i2c_port                     = I2C_NUM_0,
+        .scl_io_num                   = I2C_SCL_PIN,   // GPIO 9
+        .sda_io_num                   = I2C_SDA_PIN,   // GPIO 8
+        .glitch_ignore_cnt            = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    i2c_master_bus_handle_t bus = NULL;
+    ESP_ERROR_CHECK(i2c_new_master_bus(&bus_cfg, &bus));
+
+    i2c_device_config_t dev_cfg = {
+        .scl_speed_hz   = 100000,        // 100 kHz
+        .device_address = LCD_I2C_ADDR,  // 7 bits, SEM o bit R/W
+    };
+    ESP_ERROR_CHECK(i2c_master_bus_add_device(bus, &dev_cfg, &s_lcd_dev));
+    /* ... sequencia de init 4-bit do HD44780 (datasheet) ... */
+}
+
+static void lcd_send_nibble(uint8_t nibble, uint8_t rs_bit) {
+    uint8_t data = (nibble & 0xF0) | LCD_BIT_BL | rs_bit;
+    lcd_send_raw(data | LCD_BIT_EN);  // EN=1
+    esp_rom_delay_us(1);
+    lcd_send_raw(data);               // EN=0 -> borda de descida latcheia
+    esp_rom_delay_us(50);
+}
+\end{lstlisting}
+
+\noindent
+\textbf{Como o dado chega ao display.} O LCD HD44780 n\~ao fala I\textsuperscript{2}C
+nativamente; quem fala \'e o expansor \textbf{PCF8574}, um chip de 8 bits de
+I/O acessado no endere\c{c}o \texttt{0x27}. O ESP32-C3 (mestre) usa a API
+\textbf{nova} de I\textsuperscript{2}C do ESP-IDF: \texttt{i2c\_new\_master\_bus}
+configura o controlador I\textsuperscript{2}C nos GPIO~8 (SDA) e 9 (SCL) com
+\emph{pull-up} interno, e \texttt{i2c\_master\_bus\_add\_device} registra o LCD.
+Detalhe importante: \texttt{device\_address} recebe os \textbf{7 bits} do
+endere\c{c}o, \emph{sem} o bit de R/W --- o \emph{driver} insere esse bit
+sozinho. Cada \texttt{lcd\_send\_raw} dispara internamente
+\texttt{i2c\_master\_transmit}, que gera START, envia o byte e gera STOP no
+barramento.
+
+\noindent
+\textbf{Protocolo HD44780 em 4 bits.} Cada byte que o PCF8574 recebe vira o
+estado dos 8 pinos do display: o \emph{nibble} de dado ocupa os 4 bits altos e
+os 4 bits baixos carregam os sinais de controle RS (comando vs.\ dado), R/W, EN
+(\emph{enable}) e BL (\emph{backlight}). Como s\'o h\'a 4 linhas de dado, cada
+byte do HD44780 \'e enviado em dois \emph{nibbles}. O caractere \'e ``gravado''
+no controlador na \textbf{borda de descida} de EN: por isso o c\'odigo escreve
+\texttt{data~|~EN} e logo depois \texttt{data} (EN=0), gerando o pulso.
+
+\subsection{Servo da fechadura via perif\'erico LEDC (PWM em hardware)}
+
+\begin{lstlisting}[caption={src/hardware/periph.c -- LEDC 50 Hz / 13 bits}]
+#define SERVO_DUTY_0_DEG   205   // pulso 0.5 ms -> trancado
+#define SERVO_DUTY_90_DEG  614   // pulso 1.5 ms -> aberto
+
+void servo_init(void) {
+    ledc_timer_config_t timer_cfg = {
+        .speed_mode      = LEDC_LOW_SPEED_MODE,
+        .timer_num       = LEDC_TIMER_0,
+        .duty_resolution = LEDC_TIMER_13_BIT,  // 8192 niveis
+        .freq_hz         = 50,                 // periodo de 20 ms
+        .clk_cfg         = LEDC_AUTO_CLK,
+    };
+    ledc_timer_config(&timer_cfg);
+
+    ledc_channel_config_t ch_cfg = {
+        .gpio_num   = SERVO_PIN,               // GPIO 10
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel    = LEDC_CHANNEL_0,
+        .timer_sel  = LEDC_TIMER_0,
+        .duty       = SERVO_DUTY_0_DEG,
+        .hpoint     = 0,
+    };
+    ledc_channel_config(&ch_cfg);
+}
+
+void servo_unlock(void) {
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, SERVO_DUTY_90_DEG);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+\end{lstlisting}
+
+\noindent
+\textbf{Como o processador comanda o servo.} O servo RC precisa de um pulso PWM
+de 50\,Hz (per\'iodo de 20\,ms) cuja \emph{largura} codifica o \^angulo. Em vez
+de a CPU gerar esse pulso manualmente, o trabalho \'e delegado ao perif\'erico
+\textbf{LEDC} (\emph{LED Controller}), que gera PWM em \emph{hardware}.
+\texttt{ledc\_timer\_config} programa o temporizador 0 para 50\,Hz com
+resolu\c{c}\~ao de 13 bits (8192 n\'iveis de \emph{duty}); \texttt{ledc\_channel
+\_config} liga esse timer ao GPIO~10. A partir da\'i, a CPU s\'o escreve um valor
+de \emph{duty}: \texttt{ledc\_set\_duty} carrega o registrador de \emph{duty} do
+canal e \texttt{ledc\_update\_duty} valida a mudan\c{c}a no pr\'oximo ciclo. A
+convers\~ao \'e $\text{duty}=\lfloor \mu s \times 8192/20000\rfloor$: 500\,\textmu
+s d\~ao 205 (0\textdegree, trancado) e 1500\,\textmu s d\~ao 614 (90\textdegree,
+aberto). O servo \'e atualizado sem ocupar a CPU no intervalo.
+
+\subsection{LDR via ADC oneshot}
+
+\begin{lstlisting}[caption={src/hardware/periph.c -- leitura ADC1 do LDR}]
+void ldr_init(void) {
+    adc_oneshot_unit_init_cfg_t init_cfg = { .unit_id = ADC_UNIT_1 };
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&init_cfg, &s_adc1));
+
+    adc_oneshot_chan_cfg_t chan_cfg = {
+        .bitwidth = ADC_BITWIDTH_12,   // 0..4095
+        .atten    = ADC_ATTEN_DB_12,   // faixa 0..3.3 V
+    };
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc1,
+                    LIGHT_SENSOR_CHANNEL, &chan_cfg));  // ADC1_CH0 = GPIO 0
+}
+
+int ldr_read_brightness(void) {
+    int raw = 0;
+    adc_oneshot_read(s_adc1, LIGHT_SENSOR_CHANNEL, &raw);
+    return 4095 - raw;   // inverte: valor alto = ambiente claro
+}
+\end{lstlisting}
+
+\noindent
+\textbf{Como o dado anal\'ogico chega.} O LDR forma um divisor de tens\~ao cuja
+sa\'ida vai ao GPIO~0 (canal \texttt{ADC1\_CH0}). \texttt{adc\_oneshot\_new\_unit}
+inicializa o conversor SAR da \textbf{ADC1} (escolhida por ser compat\'ivel com
+Wi-Fi ativo, ao contr\'ario da ADC2). \texttt{adc\_oneshot\_config\_channel}
+define 12 bits de resolu\c{c}\~ao (0--4095) e atenua\c{c}\~ao de 12\,dB (faixa
+0--3,3\,V). Cada \texttt{adc\_oneshot\_read} dispara uma convers\~ao pontual e
+devolve o valor bruto. A invers\~ao \texttt{4095 - raw} acerta a polaridade do
+m\'odulo \texttt{wokwi-photoresistor} (cuja sa\'ida \'e inversamente proporcional
+\`a luz), de modo que a l\'ogica a montante trate ``valor alto = claro''.
+
+\newpage
+% ============================================================
+\section{Fluxo de Dados Interno}
+% ============================================================
+
+\subsection{O ve\'iculo dos dados: filas FreeRTOS}
+
+Em vez de vari\'aveis globais compartilhadas (sujeitas a condi\c{c}\~oes de
+corrida), os dados circulam entre tarefas exclusivamente por \textbf{filas}
+(\texttt{QueueHandle\_t}). A fila central transporta uma \texttt{struct} com
+um discriminador de tipo e uma \emph{union} de \emph{payload}:
+
+\begin{lstlisting}[caption={src/tasks/tasks.h + tasks.c -- evento e publicacao}]
+typedef enum {
+    EVT_KEY_PRESSED, EVT_AMBIENT_LIGHT_DROPPED,
+    EVT_AUTHORIZED_WINDOW_EXPIRED, EVT_BLOCKED_PERIOD_ENDED,
+} safe_event_kind_t;
+
+typedef struct {
+    safe_event_kind_t kind;
+    union { char key_char; int light_level; } payload;  // dado do evento
+} safe_event_t;
+
+// Produtor: copia o evento para dentro da fila (timeout 0, nao bloqueia).
+bool enqueue_safe_event(const safe_event_t *event) {
+    if (s_safe_event_queue == NULL) return false;
+    if (xQueueSend(s_safe_event_queue, event, 0) == pdTRUE) return true;
+    ESP_LOGW(TAG, "fila cheia, evento descartado");
+    return false;
+}
+
+// Consumidor: bloqueia sem gastar CPU ate haver evento; despacha por tipo.
+static void task_safe_controller(void *arg) {
+    safe_event_t ev;
+    for (;;) {
+        if (xQueueReceive(s_safe_event_queue, &ev, portMAX_DELAY) != pdTRUE)
+            continue;
+        switch (ev.kind) {
+            case EVT_KEY_PRESSED:
+                safe_handle_key_pressed(ev.payload.key_char); break;
+            case EVT_AMBIENT_LIGHT_DROPPED:
+                safe_handle_ambient_light_dropped(ev.payload.light_level); break;
+            case EVT_AUTHORIZED_WINDOW_EXPIRED:
+                safe_handle_authorized_window_expired(); break;
+            case EVT_BLOCKED_PERIOD_ENDED:
+                safe_handle_blocked_period_ended(); break;
+        }
+    }
+}
+\end{lstlisting}
+
+\noindent
+\textbf{O que executa.} \texttt{xQueueSend} \emph{copia por valor} a
+\texttt{struct} do evento para dentro da fila (n\~ao passa ponteiro para a pilha
+da produtora, o que seria inseguro). \texttt{xQueueReceive} com
+\texttt{portMAX\_DELAY} bloqueia a controladora at\'e que algo chegue ---
+enquanto isso, ela sai da lista de prontos e o scheduler entrega a CPU \`as
+outras tarefas. O \emph{union} mant\'em a \texttt{struct} compacta: um evento de
+tecla carrega um \texttt{char}; um de luz carrega um \texttt{int}.
+
+\noindent
+\textbf{Padr\~ao \emph{single-writer}.} A fila d\'a, de gra\c{c}a, exclus\~ao
+m\'utua e ordena\c{c}\~ao FIFO. Como a controladora \'e a \textbf{\'unica}
+consumidora e tamb\'em a \textbf{\'unica} escritora do estado do cofre
+(\texttt{s\_is\_locked}, \texttt{s\_failed\_attempts}, etc.), n\~ao h\'a
+necessidade de \emph{mutex}: as produtoras s\'o publicam eventos, nunca tocam o
+estado. Os \emph{callbacks} dos \texttt{esp\_timer} seguem a mesma regra ---
+n\~ao mexem em estado, apenas enfileiram \texttt{EVT\_AUTHORIZED\_WINDOW\_EXPIRED}
+ou \texttt{EVT\_BLOCKED\_PERIOD\_ENDED}.
+
+\subsection{Trilha de um dado: do LDR ao SMS}
+
+Para tornar o fluxo concreto, segue o caminho de uma leitura de luz que vira
+notifica\c{c}\~ao remota. O trecho abaixo \'e o consumidor do evento de luz e o
+ponto onde o dado cruza da fila central para a fila de rede.
+
+\begin{lstlisting}[caption={src/core/safe\_controller.c -- handler de luz -> evento HTTP}]
+void safe_handle_ambient_light_dropped(int raw_level) {
+    if (!s_is_authorized_window) return;        // so alerta com cofre aberto
+    if (s_intrusion_already_reported) return;   // dedup
+    s_intrusion_already_reported = true;
+    led_red(true);
+    lcd_show("ALERTA!", "AMBIENTE ESCURO");
+    event_sender_enqueue("LIGHT_DROP_INTRUSION", raw_level);  // -> fila HTTP
+}
+\end{lstlisting}
+
+\noindent
+A sequ\^encia completa percorre duas filas e quatro tarefas:
+
+\begin{enumerate}[label=\arabic*.,leftmargin=2cm]
+    \item \texttt{task\_light\_monitor} l\^e \texttt{ldr\_read\_brightness()}
+          (um \texttt{int} de 0--4095) e, na transi\c{c}\~ao claro$\rightarrow$escuro,
+          empacota \texttt{EVT\_AMBIENT\_LIGHT\_DROPPED} e chama
+          \texttt{enqueue\_safe\_event} (\,$\rightarrow$ fila central\,).
+    \item \texttt{task\_safe\_controller} desbloqueia em \texttt{xQueueReceive},
+          identifica o tipo e chama \texttt{safe\_handle\_ambient\_light\_dropped},
+          que atualiza LED/LCD e chama \texttt{event\_sender\_enqueue} (\,$\rightarrow$
+          segunda fila, a \texttt{outbound\_queue}\,).
+    \item \texttt{event\_sender\_task} desbloqueia, monta o JSON via
+          \texttt{snprintf} e faz \texttt{esp\_http\_client\_perform} (POST com
+          \texttt{Authorization: Bearer}) ao backend Node.js.
+    \item O backend valida o token e encaminha o SMS via Twilio.
+\end{enumerate}
+
+\noindent
+O caminho do teclado \'e an\'alogo at\'e a controladora: o \texttt{char} da tecla
+viaja na fila central, a controladora valida a senha e, em caso de acerto,
+chama \texttt{unlock\_safe()}, que comanda o servo (LEDC), o LED verde (GPIO) e o
+LCD (I\textsuperscript{2}C) --- ou seja, o dado de entrada (tecla) chega \`a tela
+e \`a fechadura sem nenhuma vari\'avel global compartilhada entre tarefas: tudo
+trafega por c\'opia, dentro das filas.
+
+\newpage
+% ============================================================
+\section{Conclus\~ao}
+% ============================================================
+
+A documenta\c{c}\~ao mostra que o comportamento concorrente do firmware emerge de
+poucas decis\~oes consistentes: um \texttt{app\_main()} que apenas inicializa e
+delega ao scheduler; quatro tarefas com prioridades atribu\'idas pela lat\^encia
+que cada uma exige; perif\'ericos acionados por APIs nativas do ESP-IDF que
+deslocam o trabalho de tempo cr\'itico (PWM do servo, convers\~ao do ADC,
+transa\c{c}\~oes I\textsuperscript{2}C) para o hardware; e um fluxo de dados
+inteiramente mediado por filas, com um \'unico escritor de estado. \'E essa
+combina\c{c}\~ao --- escalonamento preemptivo por prioridade, bloqueio
+cooperativo e comunica\c{c}\~ao por mensagens --- que permite ao \'unico n\'ucleo
+do ESP32-C3 dividir aten\c{c}\~ao entre teclado, sensor de luz, controle e rede
+sem condi\c{c}\~oes de corrida e sem perda de responsividade.
+
+\newpage
+% ============================================================
+% REFERENCIAS (ABNT NBR 6023:2018)
+% Espacamento simples, alinhamento a esquerda, linha em branco entre entradas
+% ============================================================
+\section*{REFER\^ENCIAS}
+\addcontentsline{toc}{section}{REFER\^ENCIAS}
+
+\begingroup
+\sloppy
+\singlespacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{12pt}
+
+\noindent
+AMAZON WEB SERVICES. \textbf{FreeRTOS Kernel Reference Manual}: tasks, queues
+and the scheduler. [\textit{S.\ l.}]: AWS, [2024]. Dispon\'ivel em:
+\url{https://www.freertos.org/Documentation/RTOS_book.html}. Acesso em: 20
+jun. 2026.
+
+\noindent
+BEZERRA, E. A.; FERNANDES, G. \textbf{Notas de aula da disciplina EEL7035
+-- Microprocessadores e Microcontroladores}. Florian\'opolis: Universidade
+Federal de Santa Catarina, 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{Analog to Digital Converter (ADC) oneshot mode
+driver}. In: ESP-IDF Programming Guide. Shanghai: Espressif Systems, 2024.
+Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/adc_oneshot.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP32-C3 series datasheet}. Vers\~ao 1.7.
+Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP32-C3 technical reference manual}.
+Vers\~ao 1.1. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://www.espressif.com/sites/default/files/documentation/esp32-c3_technical_reference_manual_en.pdf}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP-IDF Programming Guide}: vers\~ao 5.x.
+Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/}. Acesso
+em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP HTTP Client API reference}. In: ESP-IDF
+Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/protocols/esp_http_client.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP Timer (high resolution timer) API reference}.
+In: ESP-IDF Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel
+em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/system/esp_timer.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{GPIO \& RTC GPIO API reference}. In: ESP-IDF
+Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/gpio.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{Inter-Integrated Circuit (I2C) API reference}:
+I2C master driver. In: ESP-IDF Programming Guide. Shanghai: Espressif Systems,
+2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/i2c.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{LED Control (LEDC) API reference}. In: ESP-IDF
+Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/ledc.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{Wi-Fi API reference}. In: ESP-IDF Programming
+Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/network/esp_wifi.html}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+HITACHI SEMICONDUCTOR. \textbf{HD44780U (LCD-II) dot matrix liquid crystal
+display controller/driver}: datasheet. [\textit{S.\ l.}]: Hitachi, 1998.
+Dispon\'ivel em: \url{https://www.sparkfun.com/datasheets/LCD/HD44780.pdf}.
+Acesso em: 20 jun. 2026.
+
+\noindent
+NXP SEMICONDUCTORS. \textbf{PCF8574 remote 8-bit I/O expander for
+I\textsuperscript{2}C-bus}: product data sheet. Rev. 5. Eindhoven: NXP,
+2013. Dispon\'ivel em:
+\url{https://www.nxp.com/docs/en/data-sheet/PCF8574_PCF8574A.pdf}. Acesso
+em: 20 jun. 2026.
+
+\noindent
+TWILIO INC. \textbf{Programmable messaging API reference}. San Francisco:
+Twilio, [2024]. Dispon\'ivel em:
+\url{https://www.twilio.com/docs/messaging/api}. Acesso em: 20 jun. 2026.
+
+\noindent
+WOKWI. \textbf{Wokwi for VS Code documentation}. [\textit{S.\ l.}]: Wokwi,
+[2024]. Dispon\'ivel em: \url{https://docs.wokwi.com/}. Acesso em: 20 jun.
+2026.
+
+\endgroup
+
+\end{document}
