@@ -1,0 +1,1598 @@
+% ============================================================
+%  ENTREGA R3 – PROJETO DETALHADO E PLANO DE TESTES
+%  Sistema de Controle de Acesso por Senha com ESP32-C3
+%  EEL7035 - Microprocessadores e Microcontroladores - UFSC 2026.1
+%
+%  INSTRUÇÕES PARA COMPILAR NO OVERLEAF:
+%  1. Crie um novo projeto no Overleaf
+%  2. Faça upload deste arquivo como main.tex
+%  3. Faça upload da logo da UFSC como "ufsc_logo.png"
+%  4. Compilador: pdfLaTeX
+%  5. Compile normalmente
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Codificação e língua ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+
+% ---------- Layout e tipografia (ABNT NBR 14724) ----------
+% Margens ABNT: 3 cm esquerda/superior, 2 cm direita/inferior
+\usepackage[a4paper,left=3cm,top=3cm,right=2cm,bottom=2cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\usepackage{microtype}
+\usepackage{mathptmx}   % Fonte Times (substitui Times New Roman exigida pela ABNT)
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+% Recuo de primeira linha de 1,25 cm (padrao ABNT)
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+
+% Espacamento entre linhas: 1,5 (ABNT)
+\onehalfspacing
+
+% Texto justificado por padrao em \documentclass{article}
+
+% ---------- Tabelas ----------
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+
+% ---------- Código-fonte ----------
+\usepackage{listings}
+\definecolor{codegreen}{rgb}{0.0,0.5,0.0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0.0,0.0,0.7}
+\definecolor{codebg}{RGB}{248,248,252}
+\lstdefinestyle{espstyle}{
+    language=C,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{red!70!black},
+    numbers=left,
+    numberstyle=\tiny\color{codegray},
+    stepnumber=1,
+    numbersep=6pt,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!40},
+    breaklines=true,
+    breakatwhitespace=false,
+    breakindent=0pt,
+    postbreak=\mbox{\textcolor{codegray}{$\hookrightarrow$}\space},
+    columns=fullflexible,
+    keepspaces=true,
+    tabsize=2,
+    captionpos=b,
+    showstringspaces=false,
+    morekeywords={uint8_t,uint16_t,uint32_t,uint64_t,int32_t,int64_t,bool,size_t,
+                  SemaphoreHandle_t,QueueHandle_t,esp_timer_handle_t,
+                  gpio_num_t,adc_oneshot_unit_handle_t,
+                  ledc_timer_config_t,ledc_channel_config_t,
+                  i2c_config_t,gpio_config_t,
+                  adc_oneshot_unit_init_cfg_t,adc_oneshot_chan_cfg_t,
+                  esp_timer_create_args_t,TaskHandle_t,BaseType_t,esp_err_t,
+                  esp_http_client_config_t,esp_http_client_handle_t,
+                  portYIELD_FROM_ISR,IRAM_ATTR,
+                  xSemaphoreGiveFromISR,xQueueSendFromISR,
+                  pdTRUE,pdFALSE,NULL,
+                  safe_event_t,safe_event_kind_t,outbound_event_t}
+}
+\lstset{style=espstyle}
+
+% ---------- Tipos de coluna ----------
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ---------- Cores ----------
+\definecolor{tabhead}{RGB}{31,73,125}
+\definecolor{tabrow1}{RGB}{222,234,241}
+\definecolor{tabrow2}{RGB}{235,243,251}
+
+% ---------- Espaçamento ----------
+\onehalfspacing
+\renewcommand{\arraystretch}{1.3}
+% Permite ate 3em de estico extra antes de declarar overfull
+\setlength{\emergencystretch}{3em}
+
+% ---------- Titulos (ABNT NBR 6024) ----------
+% Secao primaria: MAIUSCULA, negrito, tamanho 12 (igual ao corpo do texto)
+% Secao secundaria: Iniciais Maiusculas, negrito
+% Secao terciaria: Iniciais maiusculas, italico
+\titleformat{\section}{\normalfont\normalsize\bfseries\MakeUppercase}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsubsection}{1em}{}
+
+% Espacamento dos titulos: 1 linha em branco antes e depois (ABNT)
+\titlespacing*{\section}{0pt}{1.5\baselineskip}{1\baselineskip}
+\titlespacing*{\subsection}{0pt}{1.5\baselineskip}{1\baselineskip}
+\titlespacing*{\subsubsection}{0pt}{1.5\baselineskip}{1\baselineskip}
+
+% ---------- Hyperlinks ----------
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black
+}
+
+\begin{document}
+
+% ============================================================
+% CAPA
+% ============================================================
+\begin{titlepage}
+    \begin{center}
+        \includegraphics[width=0.22\textwidth]{ufsc_logo.png}
+        \vspace{1cm}
+
+        {\large \textbf{UNIVERSIDADE FEDERAL DE SANTA CATARINA}}\\
+        {\large Departamento de Engenharia El\'etrica e Eletr\^onica}\\
+        {\large Microprocessadores e Microcontroladores}
+
+        \vspace{3cm}
+
+        {\LARGE \textbf{Entrega R3}}\\
+        \vspace{0.3cm}
+        {\large Projeto Detalhado e Plano de Testes}
+
+        \vspace{1cm}
+
+        {\Large \textbf{Sistema de Controle de Acesso por Senha com ESP32-C3}}
+
+        \vfill
+
+        \textbf{Acad\^emicos:}\\
+        Luis Felipe Candido Sola (22250296)\\
+        Mateus Gripp Pereira (23150245)\\[0.4cm]
+        \textbf{Professores:} Eduardo Augusto Bezerra e Gabriel Fernandes\\
+        \textbf{Turma:} 04202B
+
+        \vfill
+
+        Florian\'opolis\\
+        Maio de 2026
+    \end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Introdu\c{c}\~ao e Objetivo}
+% ============================================================
+
+\subsection{T\'itulo do Projeto}
+Sistema de Controle de Acesso por Senha com ESP32-C3.
+
+\subsection{Objetivo}
+Desenvolver um sistema embarcado baseado no ESP32-C3 DevKitM-1 (RISC-V,
+single-core) capaz de realizar o controle de acesso a um compartimento simulado
+por meio de senha, fornecendo ao usu\'ario retorno visual e remoto sobre o
+estado do sistema, e implementando mecanismos de seguran\c{c}a como bloqueio
+tempor\'ario, monitoramento de luz ambiente e notifica\c{c}\~ao por SMS via
+backend Node.js + Twilio.
+
+\subsection{Justificativa}
+O projeto consiste no desenvolvimento de um sistema embarcado funcional para
+autentica\c{c}\~ao por senha, com foco em organiza\c{c}\~ao em m\'ultiplas tarefas
+concorrentes via FreeRTOS, confiabilidade de funcionamento e clareza na
+intera\c{c}\~ao com o usu\'ario. O firmware \'e escrito em \textbf{C puro} (sem
+C++ nem ecossistema Arduino) e estruturado em quatro m\'odulos independentes
+(\texttt{hardware}, \texttt{core}, \texttt{network} e \texttt{tasks}), cada um
+com responsabilidade bem delimitada, sem uso de \texttt{delay()} no caminho
+cr\'itico.
+
+Todos os perif\'ericos s\~ao controlados diretamente pelas APIs do ESP-IDF: o
+teclado matricial \'e lido por varredura manual de GPIOs
+(\texttt{driver/gpio.h}), o display LCD \'e acionado diretamente via barramento
+I\textsuperscript{2}C (\texttt{driver/i2c.h}), o servo motor \'e controlado pelo
+perif\'erico LEDC (\texttt{driver/ledc.h}), o LDR \'e lido pelo ADC com a API
+\texttt{esp\_adc/adc\_oneshot.h} e os intervalos de tempo s\~ao gerenciados
+pelo \texttt{esp\_timer.h}.
+
+\subsection{Evolu\c{c}\~ao em Rela\c{c}\~ao \`a Entrega R2}
+Esta entrega R3 difere da R2 nos seguintes pontos principais:
+
+\begin{itemize}
+    \item \textbf{Migra\c{c}\~ao da plataforma alvo de ESP32 dual-core
+          (Xtensa LX6) para ESP32-C3 single-core (RISC-V)}, com adapta\c{c}\~ao
+          completa do mapeamento de pinos para os 15 GPIOs \'uteis do C3
+          (GPIO~0--10 e 18--21).
+    \item \textbf{Remo\c{c}\~ao do buzzer do projeto}: o ESP32-C3 reserva
+          GPIO~20/21 para a console UART0 e GPIO~11--17 para o flash SPI
+          interno, n\~ao restando pino limpo dispon\'ivel sem entrar em
+          conflito com o boot ROM. O feedback sonoro foi substitu\'ido por
+          padr\~oes de \emph{blink} dos LEDs verde e vermelho.
+    \item \textbf{Remo\c{c}\~ao do sensor de porta (slide switch)} previsto
+          em R2: o slide switch foi descartado por simplifica\c{c}\~ao do
+          diagrama Wokwi; a fun\c{c}\~ao de detec\c{c}\~ao de viola\c{c}\~ao foi
+          mantida via sensor de luz (LDR) com l\'ogica de \emph{edge-trigger}.
+    \item \textbf{Migra\c{c}\~ao do teclado de 4$\times$4 para 4$\times$3}: o
+          m\'odulo do Wokwi (\texttt{wokwi-membrane-keypad}) tem 12 teclas
+          (0--9, \texttt{*}, \texttt{\#}), sem coluna 4. Eliminou-se a
+          depend\^encia das teclas A--D.
+    \item \textbf{Substitui\c{c}\~ao completa das bibliotecas Arduino por APIs
+          ESP-IDF nativas} em todos os m\'odulos.
+    \item \textbf{Reorganiza\c{c}\~ao das tasks FreeRTOS}: de 6 tasks pinadas a
+          dois cores para 4 tasks no \'unico core do C3. A task supervisora de
+          Wi-Fi foi removida (a reconex\~ao \'e tratada no handler
+          \texttt{WIFI\_EVENT\_STA\_DISCONNECTED}).
+    \item Inclus\~ao de trechos de c\'odigo C representativos de cada
+          subsistema, com explica\c{c}\~ao linha a linha.
+    \item Justificativas t\'ecnicas expl\'icitas para cada decis\~ao de projeto.
+    \item Plano de testes aprimorado, relacionando cada caso de teste ao
+          requisito funcional que ele verifica.
+\end{itemize}
+
+\newpage
+% ============================================================
+\section{Especifica\c{c}\~ao Funcional do Sistema}
+% ============================================================
+
+\subsection{Descri\c{c}\~ao de Funcionamento}
+O sistema funciona como um cofre inteligente. O usu\'ario insere uma senha
+pelo teclado matricial 4$\times$3; ao confirmar com \texttt{\#}, o firmware
+valida a entrada e decide a a\c{c}\~ao correspondente com base no estado atual.
+
+Quando a senha est\'a correta, o servo motor gira para a posi\c{c}\~ao aberta
+(90\textdegree, pulso de 1500\,\textmu s -- duty 614 em 13 bits), o LED verde
+acende e o display exibe ``ACESSO LIBERADO / * para trancar''. O cofre
+permanece aberto por 8~s, controlado por um timer one-shot do
+\texttt{esp\_timer}. Ao expirar, o servo fecha (pulso de 500\,\textmu s --
+duty 205) e o sistema retorna ao estado travado. Adicionalmente, o usu\'ario
+pode trancar manualmente o cofre antes do timeout pressionando a tecla
+\texttt{*}. Simultaneamente, o evento \texttt{SAFE\_OPENED} \'e enfileirado
+para envio ao backend via HTTP POST, que dispara um SMS ao propriet\'ario via
+Twilio.
+
+Quando a senha est\'a incorreta, o LED vermelho pisca 3 vezes (180\,ms aceso
+/ 100\,ms apagado), o display exibe ``SENHA INCORRETA / Tentativa N/3'' por
+$\approx$800\,ms e o contador \texttt{s\_failed\_attempts} \'e incrementado.
+Ap\'os 3 erros consecutivos, o sistema entra em bloqueio de 20~s, o LED
+vermelho permanece aceso, o display exibe ``BLOQUEADO! / Aguarde 20s'' e o
+evento \texttt{TOO\_MANY\_ATTEMPTS} \'e enfileirado, disparando um SMS de
+alerta.
+
+Durante a janela autorizada, a \texttt{task\_light\_monitor} monitora o sensor
+de luz (LDR no pino GPIO~0, ADC1\_CH0 de 12 bits) a cada 500\,ms com
+\emph{edge-trigger} (CLARO~$\rightarrow$~ESCURO). Se o brilho cair abaixo de
+\texttt{LIGHT\_DARK\_THRESHOLD}~=~1000 com o cofre aberto, o evento
+\texttt{LIGHT\_DROP\_INTRUSION} \'e enfileirado e um SMS de suspeita \'e
+disparado. Para evitar duas notifica\c{c}\~oes redundantes ao abrir o cofre em
+ambiente j\'a escuro, a fun\c{c}\~ao \texttt{unlock\_safe()} faz uma
+amostragem ativa do LDR no momento da abertura: se j\'a est\'a escuro, emite
+\texttt{LIGHT\_DROP\_INTRUSION} no lugar de \texttt{SAFE\_OPENED}.
+
+\subsection{Requisitos Funcionais}
+
+\begin{enumerate}[label=\arabic*.]
+    \item Permitir a inser\c{c}\~ao de senha via teclado matricial 4$\times$3 por
+          varredura manual de GPIOs, com polling a cada 20~ms pela
+          \texttt{task\_keypad\_poller}.
+    \item Aplicar debounce de software de 150~ms e supress\~ao de auto-repeat
+          enquanto a tecla est\'a pressionada.
+    \item Armazenar temporariamente os d\'igitos no buffer da senha durante a
+          digita\c{c}\~ao, com limite de 16 caracteres.
+    \item Validar a senha em tempo constante por meio de
+          \texttt{password\_equal\_ct()}, mitigando ataques de
+          temporiza\c{c}\~ao por canal lateral.
+    \item Zerar o buffer de senha de forma segura ap\'os uso com
+          \texttt{secure\_zero()}.
+    \item Liberar o acesso por 8~s somente quando a senha estiver correta.
+    \item Permitir travamento manual do cofre durante a janela autorizada por
+          meio da tecla \texttt{*}.
+    \item Acionar servo motor via perif\'erico LEDC (\texttt{driver/ledc.h}) a
+          50~Hz com resolu\c{c}\~ao de 13 bits, com pulso de 500\,\textmu s
+          (0\textdegree, fechado) a 1500\,\textmu s (90\textdegree, aberto).
+    \item Exibir mensagens de estado no display LCD 16$\times$2 via protocolo
+          I\textsuperscript{2}C implementado com \texttt{driver/i2c.h}.
+    \item Indicar visualmente acesso autorizado (LED verde, GPIO~18) e
+          tentativas falhas / bloqueio (LED vermelho, GPIO~19), com padr\~oes
+          espec\'ificos de \emph{blink} para cada situa\c{c}\~ao
+          (\texttt{led\_red\_blink}, \texttt{led\_green\_pulse},
+          \texttt{led\_green\_blink}).
+    \item Contabilizar tentativas consecutivas de senha incorreta em
+          \texttt{s\_failed\_attempts}.
+    \item Bloquear por 20~s ap\'os 3 erros consecutivos, usando
+          \texttt{esp\_timer\_start\_once}.
+    \item Retornar automaticamente ao estado travado ao fim do bloqueio ou da
+          janela de abertura.
+    \item Monitorar n\'ivel de luz via ADC1\_CH0 (GPIO~0, 12 bits, aten\c{c}\~ao
+          12~dB, \texttt{esp\_adc/adc\_oneshot.h}) com edge-trigger
+          CLARO~$\rightarrow$~ESCURO a cada 500~ms.
+    \item Realizar amostragem ativa do LDR no instante da abertura do cofre
+          para evitar duplica\c{c}\~ao de notifica\c{c}\~oes quando o ambiente
+          j\'a est\'a escuro.
+    \item Organizar o firmware em quatro m\'odulos independentes:
+          \texttt{hardware}, \texttt{core}, \texttt{network} e \texttt{tasks}.
+    \item Estruturar o firmware em 4 tasks FreeRTOS no \'unico core do C3,
+          com comunica\c{c}\~ao exclusiva via fila central e padr\~ao
+          \emph{single-writer} (a controller task \'e o \'unico consumer e o
+          \'unico writer do estado).
+    \item Notificar o propriet\'ario por SMS nos eventos \texttt{SAFE\_OPENED},
+          \texttt{TOO\_MANY\_ATTEMPTS} e \texttt{LIGHT\_DROP\_INTRUSION}, via
+          backend Node.js + Twilio.
+\end{enumerate}
+
+\subsection{Requisitos de Interface e Componentes}
+
+\subsubsection{Entradas}
+\begin{itemize}
+    \item Teclado matricial 4$\times$3 (varredura manual de GPIO) para
+          inser\c{c}\~ao da senha;
+    \item tecla \texttt{\#} como confirma\c{c}\~ao da senha;
+    \item tecla \texttt{*} com duplo papel: (a) limpa o buffer de digita\c{c}\~ao
+          quando o cofre est\'a travado; (b) tranca manualmente o cofre quando
+          aberto;
+    \item sensor de luz (LDR no pino GPIO~0, ADC1\_CH0, 12 bits, aten\c{c}\~ao
+          12~dB).
+\end{itemize}
+
+\subsubsection{Sa\'idas}
+\begin{itemize}
+    \item Display LCD 16$\times$2 via I\textsuperscript{2}C, controlador
+          HD44780 por expansor PCF8574 (\texttt{driver/i2c.h}), para mensagens
+          de estado;
+    \item LED verde (GPIO~18) para indicar acesso autorizado e feedback de
+          digita\c{c}\~ao (pulso curto por tecla);
+    \item LED vermelho (GPIO~19) para indicar erro, bloqueio ou viola\c{c}\~ao
+          por queda de luz;
+    \item servo motor (GPIO~10, LEDC 50\,Hz / 13 bits, pulso 500--1500\,\textmu s);
+    \item SMS ao propriet\'ario via backend Node.js + Twilio.
+\end{itemize}
+
+\newpage
+% ============================================================
+\section{Design e Arquitetura do Sistema}
+% ============================================================
+
+\subsection{Arquitetura em Camadas}
+O firmware \'e organizado em quatro camadas de software sobre o FreeRTOS.
+A Tabela~\ref{tab:arquitetura} apresenta a vis\~ao em blocos.
+
+\begin{table}[H]
+\centering
+\caption{Arquitetura em blocos do sistema}
+\label{tab:arquitetura}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{C{3.5cm}C{5.5cm}C{3.5cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}ENTRADAS} &
+\textbf{\color{white}PROCESSAMENTO (ESP32-C3)} &
+\textbf{\color{white}SA\'IDAS} \\
+\midrule
+\rowcolor{tabrow1}
+Teclado 4$\times$3\newline(GPIO 1--4 linhas\newline GPIO 5--7 colunas) &
+\texttt{hardware/}\newline(keypad, lcd, leds,\newline servo, ldr) &
+Display LCD I\textsuperscript{2}C\newline(SDA=8, SCL=9) \\
+\rowcolor{tabrow2}
+LDR GPIO 0\newline(ADC1\_CH0, 12 bits) &
+\texttt{core/safe\_controller}\newline(MEF + autentica\c{c}\~ao\newline+ timers) &
+LED Verde (GPIO 18) \\
+\rowcolor{tabrow1}
+Wi-Fi (Wokwi-GUEST) &
+\texttt{tasks/}\newline(4 tasks FreeRTOS\newline+ fila central) &
+LED Vermelho (GPIO 19) \\
+\rowcolor{tabrow2}
+& \texttt{network/}\newline(wifi\_manager\newline+ event\_sender) & Servo Motor LEDC (GPIO 10) \\
+\rowcolor{tabrow1}
+& & SMS via Twilio \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tasks FreeRTOS}
+
+O firmware roda 4 tasks concorrentes no \'unico core do ESP32-C3, sem uso de
+\texttt{delay()} no caminho cr\'itico das produtoras de eventos. A
+Tabela~\ref{tab:tasks} descreve cada task.
+
+\begin{table}[H]
+\centering
+\caption{Tasks FreeRTOS do firmware}
+\label{tab:tasks}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{C{4.6cm}C{1.4cm}C{1.4cm}L{5.5cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}TASK} &
+\textbf{\color{white}STACK} &
+\textbf{\color{white}PRIOR.} &
+\textbf{\color{white}FUN\c{C}\~AO} \\
+\midrule
+\rowcolor{tabrow1}
+\texttt{task\_keypad\_poller}    & 2~KB & 2 & Varredura manual de GPIO a cada 20\,ms; aplica debounce 150\,ms e enfileira \texttt{EVT\_KEY\_PRESSED} na fila central. \\
+\rowcolor{tabrow2}
+\texttt{task\_light\_monitor}    & 2~KB & 1 & L\^e ADC a cada 500\,ms; enfileira \texttt{EVT\_AMBIENT\_LIGHT\_DROPPED} somente na transi\c{c}\~ao CLARO~$\rightarrow$~ESCURO (edge-trigger). \\
+\rowcolor{tabrow1}
+\texttt{task\_safe\_controller}  & 4~KB & 3 & \'Unico consumidor da fila central; executa a MEF e atualiza estado/perif\'ericos. \emph{Single-writer} do estado do cofre. \\
+\rowcolor{tabrow2}
+\texttt{event\_sender\_task}     & 8~KB & 1 & Consome \texttt{outbound\_queue} (8 slots) e faz HTTP POST ao backend Node.js. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Observa\c{c}\~ao sobre Wi-Fi:} n\~ao h\'a task supervisora de Wi-Fi
+neste projeto. A reconex\~ao em caso de queda \'e tratada de forma reativa no
+handler de evento \texttt{WIFI\_EVENT\_STA\_DISCONNECTED} do
+\texttt{wifi\_manager}, que chama \texttt{esp\_wifi\_connect()} automaticamente.
+A elimina\c{c}\~ao da task supervisora (que apenas logava status) reduziu o
+consumo de RAM e simplificou o bootstrap.
+
+\textbf{Padr\~ao \emph{single-writer}:} todas as vari\'aveis de estado da MEF
+em \texttt{safe\_controller.c} (\texttt{s\_typed\_password}, \texttt{s\_is\_locked},
+\texttt{s\_is\_blocked}, \texttt{s\_is\_authorized\_window},
+\texttt{s\_intrusion\_already\_reported}, \texttt{s\_failed\_attempts}) s\~ao
+mutadas \emph{exclusivamente} pela \texttt{task\_safe\_controller}. As demais
+tasks s\'o publicam eventos na fila, nunca tocam o estado diretamente. Isso
+elimina a necessidade de mutex/sem\'aforo: a serializa\c{c}\~ao \'e dada pela
+fila.
+
+\subsection{M\'aquina de Estados Finitos}
+
+O comportamento do cofre \'e governado por uma MEF com tr\^es estados l\'ogicos
+principais (representados internamente por \emph{flags} booleanas em vez de
+um \texttt{enum}), descritos na Tabela~\ref{tab:estados}. Os tempos s\~ao
+definidos em \texttt{src/config.h}.
+
+\begin{table}[H]
+\centering
+\caption{Estados l\'ogicos do controlador do cofre}
+\label{tab:estados}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{C{3.5cm}L{10.0cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}ESTADO} &
+\textbf{\color{white}DESCRI\c{C}\~AO} \\
+\midrule
+\rowcolor{tabrow1}
+TRAVADO\newline(\texttt{s\_is\_locked = true}) &
+Estado inicial e padr\~ao. Display exibe ``COFRE TRAVADO / Senha:''. Aceita
+d\'igitos 0--9, \texttt{*} (limpa buffer) e \texttt{\#} (valida). Cada
+d\'igito aceito gera pulso de 60\,ms no LED verde como feedback. \\
+\rowcolor{tabrow2}
+DESTRAVADO\newline(\texttt{s\_is\_locked = false},\newline
+\texttt{s\_is\_authorized\_window = true}) &
+Senha correta. Servo a 90\textdegree, LED verde aceso, display ``ACESSO
+LIBERADO / * para trancar''. Janela de \textbf{8~s} controlada por
+\texttt{esp\_timer} one-shot. Tecla \texttt{*} tranca antes do timeout. SMS
+\texttt{SAFE\_OPENED} (ou \texttt{LIGHT\_DROP\_INTRUSION} se j\'a escuro)
+enfileirado. \\
+\rowcolor{tabrow1}
+BLOQUEADO\newline(\texttt{s\_is\_blocked = true}) &
+3 erros consecutivos. Display est\'atico ``BLOQUEADO! / Aguarde 20s'', LED
+vermelho aceso. Timer one-shot de \textbf{20~s} via
+\texttt{esp\_timer\_start\_once}. SMS \texttt{TOO\_MANY\_ATTEMPTS}
+enfileirado. Todas as teclas s\~ao ignoradas at\'e o fim do bloqueio. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Sub-comportamentos transit\'orios:} ao receber senha incorreta sem
+atingir o bloqueio, o sistema exibe ``SENHA INCORRETA / Tentativa N/3'' por
+$\approx$800\,ms (com \texttt{vTaskDelay} controlado na pr\'opria fun\c{c}\~ao
+\texttt{deny\_access}) e o LED vermelho pisca 3 vezes (180\,ms aceso /
+100\,ms apagado) antes de retornar \`a tela ``COFRE TRAVADO''. Ao detectar
+viola\c{c}\~ao por queda de luz com cofre aberto, o LED vermelho acende e o
+display passa a ``ALERTA! / AMBIENTE ESCURO''.
+
+\subsection{Mapeamento de Pinos do ESP32-C3 DevKitM-1}
+
+O ESP32-C3 disp\~oe de apenas 22 GPIOs no encapsulamento, dos quais 15 s\~ao
+realmente utiliz\'aveis pela aplica\c{c}\~ao (GPIO~0--10 e 18--21). GPIO~11--17
+s\~ao reservados pelo flash SPI interno. GPIO~20/21 s\~ao a UART0 da console
+(reservados pelo boot ROM). GPIO~18/19 s\~ao o USB-Serial-JTAG nativo do C3 e
+s\'o se tornam GPIO de aplica\c{c}\~ao com
+\texttt{CONFIG\_ESP\_CONSOLE\_SECONDARY\_NONE=y} em
+\texttt{sdkconfig.defaults}.
+
+\begin{table}[H]
+\centering
+\caption{Mapeamento de pinos do ESP32-C3 DevKitM-1}
+\label{tab:pinos}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{C{2.5cm}C{4.5cm}L{6.0cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}GPIO} &
+\textbf{\color{white}DIRE\c{C}\~AO / MODO} &
+\textbf{\color{white}FUN\c{C}\~AO} \\
+\midrule
+\rowcolor{tabrow1} 1, 2, 3, 4    & Sa\'ida digital (idle HIGH)            & Linhas R1--R4 do teclado matricial 4$\times$3 \\
+\rowcolor{tabrow2} 5, 6, 7       & Entrada (\texttt{GPIO\_PULLUP\_ENABLE}) & Colunas C1--C3 do teclado matricial \\
+\rowcolor{tabrow1} 8 (SDA)       & I\textsuperscript{2}C dados (strap pin) & Display LCD 16$\times$2 \\
+\rowcolor{tabrow2} 9 (SCL)       & I\textsuperscript{2}C clock (strap pin) & Display LCD 16$\times$2 \\
+\rowcolor{tabrow1} 10            & Sa\'ida LEDC (50\,Hz, 13 bits)         & Servo Motor \\
+\rowcolor{tabrow2} 18            & Sa\'ida digital (USB D-)               & LED Verde \\
+\rowcolor{tabrow1} 19            & Sa\'ida digital (USB D+)               & LED Vermelho \\
+\rowcolor{tabrow2} 0             & ADC1\_CH0 (12 bits, 12~dB)             & Sensor de luz (LDR) \\
+\rowcolor{tabrow1} 20, 21        & UART0 (reservados)                     & Console serial / log \texttt{ESP\_LOGI} \\
+\rowcolor{tabrow2} 11--17        & Flash SPI interno                      & Reservados pelo boot ROM \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Strap pins:} GPIO~2, 8 e 9 s\~ao amostrados durante o boot do C3.
+GPIO~2 \'e usado como linha R2 do keypad, mas como o scan s\'o come\c{c}a em
+\texttt{app\_main()} (depois do boot), n\~ao h\'a interfer\^encia. GPIO~8 e 9
+servem o barramento I\textsuperscript{2}C do LCD; permanecem em HIGH idle por
+causa do pull-up interno habilitado, compat\'ivel com o n\'ivel esperado no
+boot normal.
+
+\newpage
+% ============================================================
+\section{Especifica\c{c}\~oes Detalhadas dos M\'odulos}
+% ============================================================
+
+\subsection{M\'odulo \texttt{hardware/keypad}}
+
+O teclado matricial 4$\times$3 \'e lido por varredura manual de GPIOs. O
+algoritmo opera em loop sobre 4 linhas, sem qualquer biblioteca auxiliar:
+
+\textbf{Inicializa\c{c}\~ao:} As tr\^es colunas (C1--C3) s\~ao configuradas
+como entradas com \texttt{GPIO\_PULLUP\_ENABLE}. As quatro linhas (R1--R4)
+s\~ao configuradas como sa\'idas digitais e mantidas em HIGH idle. Cada pino
+recebe \texttt{gpio\_reset\_pin} antes do \texttt{gpio\_config} para limpar
+qualquer estado residual da fun\c{c}\~ao alternativa do IO MUX.
+
+\textbf{Varredura:} Para cada linha, a fun\c{c}\~ao baixa a sa\'ida para LOW
+(\texttt{gpio\_set\_level(row, 0)}), aguarda 50\,\textmu s de
+\emph{settling time} (\texttt{esp\_rom\_delay\_us(50)}) para acomodar
+capacit\^ancias parasitas e l\^e o n\'ivel de cada coluna. Uma leitura LOW
+indica que a tecla na interse\c{c}\~ao linha/coluna est\'a pressionada. Ap\'os
+verificar todas as colunas, a linha \'e restaurada para HIGH e a pr\'oxima \'e
+varrida.
+
+\textbf{Debounce e supress\~ao de auto-repeat:} Ap\'os identificar uma tecla
+pressionada, o c\'odigo verifica se ela \'e diferente da \'ultima detec\c{c}\~ao
+\emph{ou} se passou mais de 150\,ms (\texttt{DEBOUNCE\_MS}) desde a \'ultima
+publica\c{c}\~ao. Caso contr\'ario, retorna 0 (sem evento). Isso impede tanto o
+ru\'ido mec\^anico de contato quanto o auto-repeat enquanto o usu\'ario
+segura a tecla. Quando nenhuma tecla \'e detectada, \texttt{s\_last\_key} \'e
+zerado para permitir nova detec\c{c}\~ao do mesmo caractere.
+
+\subsection{M\'odulo \texttt{hardware/lcd\_hd44780}}
+
+O display LCD 16$\times$2 com controlador HD44780 \'e conectado ao ESP32-C3
+via expansor de barramento PCF8574 (endere\c{c}o I\textsuperscript{2}C padr\~ao
+0x27). A comunica\c{c}\~ao \'e feita diretamente com a API I\textsuperscript{2}C
+do ESP-IDF em modo mestre a 100\,kHz, nos pinos GPIO~8 (SDA) e GPIO~9 (SCL),
+com pull-up interno habilitado.
+
+A camada \texttt{lcd\_hd44780} implementa:
+
+\begin{itemize}
+    \item \textbf{Sequ\^encia de inicializa\c{c}\~ao HD44780 em modo 4 bits:}
+          envio tr\'iplo do nibble 0x03 (modo 8 bits), seguido do nibble 0x02
+          (transi\c{c}\~ao para 4 bits), configura\c{c}\~ao 2 linhas/5$\times$8,
+          display ligado, cursor off e modo de entrada incrementado.
+    \item \textbf{Empacotamento de nibble + bits de controle} (RS, RW, E,
+          backlight) no byte enviado ao PCF8574, gerando o pulso de
+          \emph{enable} (E=1, delay, E=0).
+    \item \textbf{API p\'ublica:} \texttt{lcd\_init()}, \texttt{lcd\_clear()},
+          \texttt{lcd\_set\_cursor()}, \texttt{lcd\_print()}.
+\end{itemize}
+
+A camada \texttt{hardware/periph.c} prov\^e os \emph{wrappers} de UX do
+cofre por cima do driver: \texttt{lcd\_show(line1, line2)},
+\texttt{lcd\_show\_locked\_screen()} (``COFRE TRAVADO / Senha:'') e
+\texttt{lcd\_show\_password\_mask(typed\_length)} (mostra ``Senha: ****'' com
+n\'umero de asteriscos igual ao tamanho da senha digitada).
+
+\subsection{M\'odulo \texttt{hardware/servo}}
+
+O servo motor \'e controlado pelo perif\'erico LEDC do ESP32-C3, que gera sinal
+PWM em hardware sem ocupar a CPU. A configura\c{c}\~ao adotada:
+
+\begin{itemize}
+    \item \textbf{Timer LEDC:} \texttt{LEDC\_TIMER\_0},
+          \texttt{LEDC\_LOW\_SPEED\_MODE}, frequ\^encia 50\,Hz,
+          resolu\c{c}\~ao \textbf{13 bits} (8192 n\'iveis).
+    \item \textbf{Canal LEDC:} \texttt{LEDC\_CHANNEL\_0}, pino GPIO~10.
+    \item \textbf{Convers\~ao de largura de pulso:}
+          $\text{duty} = \lfloor \mu s \times 8192 / 20000 \rfloor$, onde
+          20000 \'e o per\'iodo em microssegundos a 50\,Hz.
+    \item \textbf{Posi\c{c}\~ao fechada (0\textdegree):} 500\,\textmu s
+          $\rightarrow$ duty~=~205.
+    \item \textbf{Posi\c{c}\~ao aberta (90\textdegree):} 1500\,\textmu s
+          $\rightarrow$ duty~=~614.
+\end{itemize}
+
+A conven\c{c}\~ao 0,5\,ms = 0\textdegree e 2,5\,ms = 180\textdegree
+corresponde \`a simula\c{c}\~ao SG90 do Wokwi e cobre toda a faixa do servo
+RC padr\~ao.
+
+\subsection{M\'odulo \texttt{hardware/leds}}
+
+Os dois LEDs (verde e vermelho) s\~ao sa\'idas digitais simples em GPIO~18 e
+GPIO~19. A API exp\~oe quatro fun\c{c}\~oes:
+
+\begin{itemize}
+    \item \texttt{led\_green(bool on)}, \texttt{led\_red(bool on)} ---
+          on/off direto sem bloqueio;
+    \item \texttt{led\_green\_pulse(uint32\_t duration\_ms)} --- acende por
+          \emph{duration\_ms} e apaga (usado como feedback de tecla pressionada
+          e como confirma\c{c}\~ao da valida\c{c}\~ao da senha);
+    \item \texttt{led\_red\_blink(times, on\_ms, off\_ms)} e
+          \texttt{led\_green\_blink(times, on\_ms, off\_ms)} --- piscam o LED
+          o n\'umero indicado de vezes. Usados para sinalizar senha incorreta
+          (3 piscadas no LED vermelho) e limpeza do buffer com \texttt{*}
+          (2 piscadas curtas no LED verde).
+\end{itemize}
+
+Como o ESP32-C3 expor GPIO~18/19 como USB D-/D+, o
+\texttt{leds\_init} chama \texttt{gpio\_reset\_pin} antes do
+\texttt{gpio\_config} para garantir que o IO MUX esteja em modo GPIO normal.
+A funcionalidade USB-Serial-JTAG \'e desabilitada via
+\texttt{CONFIG\_ESP\_CONSOLE\_SECONDARY\_NONE=y} em
+\texttt{sdkconfig.defaults}.
+
+\subsection{M\'odulo \texttt{hardware/ldr}}
+
+O LDR (m\'odulo \texttt{wokwi-photoresistor-sensor}) \'e ligado ao pino GPIO~0
+(ADC1\_CH0). A API \texttt{esp\_adc/adc\_oneshot.h} \'e usada para leituras
+pontuais a cada 500\,ms pela \texttt{task\_light\_monitor}, com:
+
+\begin{itemize}
+    \item \textbf{Largura de bits:} \texttt{ADC\_BITWIDTH\_12} (0--4095);
+    \item \textbf{Aten\c{c}\~ao:} \texttt{ADC\_ATTEN\_DB\_12} (faixa de entrada
+          0--3,3\,V);
+    \item \textbf{Convers\~ao para ``brilho intuitivo'':} a sa\'ida anal\'ogica
+          do m\'odulo Wokwi \'e \emph{inversamente} proporcional \`a lux (mais
+          luz $\rightarrow$ menor tens\~ao). A fun\c{c}\~ao
+          \texttt{ldr\_read\_brightness()} retorna $4095 - \text{raw}$ para
+          que a l\'ogica upstream possa tratar ``valor alto = ambiente
+          claro''.
+\end{itemize}
+
+\subsection{M\'odulo \texttt{core/safe\_controller}}
+
+Implementa a MEF e a l\'ogica de autentica\c{c}\~ao. A fun\c{c}\~ao
+\texttt{task\_safe\_controller()} bloqueia em \texttt{xQueueReceive} e
+despacha cada evento consumido para o handler correspondente:
+\texttt{safe\_handle\_key\_pressed},
+\texttt{safe\_handle\_ambient\_light\_dropped},
+\texttt{safe\_handle\_authorized\_window\_expired} ou
+\texttt{safe\_handle\_blocked\_period\_ended}.
+
+A valida\c{c}\~ao de senha usa compara\c{c}\~ao em tempo constante
+(\texttt{password\_equal\_ct}) com acumulador \texttt{volatile int diff} para
+impedir o compilador de fazer \emph{short-circuit}. O buffer \'e sobrescrito
+com zeros por \texttt{secure\_zero()} ap\'os cada tentativa. Os dois timers
+one-shot (\texttt{s\_authorized\_window\_timer} e
+\texttt{s\_blocked\_period\_timer}) s\~ao criados na inicializa\c{c}\~ao e
+ativados via \texttt{esp\_timer\_start\_once} quando o sistema entra nos
+estados DESTRAVADO e BLOQUEADO, respectivamente. Os callbacks dos timers
+\textbf{n\~ao} mexem em estado: apenas enfileiram um evento, preservando o
+invariante \emph{single-writer}.
+
+\subsection{M\'odulo \texttt{network} (wifi\_manager + event\_sender)}
+
+\textbf{\texttt{wifi\_manager}} gerencia a conex\~ao Wi-Fi (SSID
+\texttt{Wokwi-GUEST}), com reconex\~ao autom\'atica no handler de
+\texttt{WIFI\_EVENT\_STA\_DISCONNECTED}. Exp\~oe \texttt{wifi\_is\_connected()}
+para que o produtor de eventos HTTP possa descartar requisi\c{c}\~oes
+silenciosamente quando offline.
+
+\textbf{\texttt{event\_sender}} gerencia a fila \texttt{s\_outbound\_queue}
+(8 slots) e a task consumidora \texttt{event\_sender\_task}. O worker monta
+o JSON via \texttt{snprintf} (sem dependencia de cJSON), faz HTTP POST com
+header \texttt{Authorization: Bearer} ao endpoint \texttt{POST /event} do
+backend Node.js (acess\'ivel em \texttt{host.wokwi.internal:3000} do ambiente
+Wokwi). O backend valida o token e encaminha o SMS via Twilio em modo
+\texttt{twilio} ou simplesmente loga em modo \texttt{mock}. A fila trabalha
+em \emph{best-effort}: se cheia, descarta o evento e gera warning
+(\texttt{ESP\_LOGW}), evitando que falhas de rede bloqueiem a MEF.
+
+\newpage
+% ============================================================
+\section{Detalhes de Implementa\c{c}\~ao e Justificativas T\'ecnicas}
+% ============================================================
+
+\subsection{Por que ESP32-C3 e n\~ao ESP32?}
+
+\textbf{Decis\~ao:} Migra\c{c}\~ao para ESP32-C3 DevKitM-1.
+
+\textbf{Justificativa:} O C3 \'e um SoC RISC-V single-core com perfil de
+custo/consumo inferior ao ESP32 dual-core (Xtensa LX6), mantendo Wi-Fi/BLE.
+Para um sistema de cofre que processa eventos serializados via fila, o
+segundo core do ESP32 era subutilizado --- o trabalho cabe no \'unico core
+do C3 sem perda de responsividade. A consequ\^encia direta foi o
+re-roteamento de todos os pinos para o conjunto reduzido (15 GPIOs \'uteis)
+e a remo\c{c}\~ao do buzzer.
+
+\subsection{Por que o buzzer foi removido?}
+
+\textbf{Decis\~ao:} O feedback sonoro foi removido; em seu lugar, o LED
+verde e o LED vermelho ganharam padr\~oes de blink/pulse espec\'ificos.
+
+\textbf{Justificativa:} N\~ao havia GPIO limpo dispon\'ivel para o buzzer no
+ESP32-C3:
+
+\begin{itemize}
+    \item GPIO~11--17: reservados pelo flash SPI interno (n\~ao acess\'iveis);
+    \item GPIO~20--21: U0RXD/U0TXD da console UART (reservados pelo boot
+          ROM; tentativas de reaproveitar GPIO~20 no Wokwi falharam
+          persistentemente --- o simulador mant\'em o \emph{claim} da UART
+          mesmo ap\'os \texttt{gpio\_reset\_pin}~+~\texttt{gpio\_config});
+    \item Demais GPIOs j\'a ocupados pelo keypad (1--7), I\textsuperscript{2}C
+          do LCD (8, 9), servo (10), LEDs (18, 19) e LDR (0).
+\end{itemize}
+
+Como o sistema permanece funcional com LCD~+~LEDs~+~servo~+~LDR, optou-se
+por remover o buzzer em vez de degradar outra funcionalidade. O GPIO~7
+(originalmente buzzer) foi reaproveitado como coluna 3 do keypad.
+
+\subsection{Por que o sensor de porta (slide switch) foi removido?}
+
+\textbf{Decis\~ao:} O slide switch previsto em R2 (sensor de porta com ISR
+\texttt{GPIO\_INTR\_ANYEDGE}) foi descartado.
+
+\textbf{Justificativa:} A fun\c{c}\~ao de detec\c{c}\~ao de viola\c{c}\~ao f\'isica
+\'e mantida pelo sensor de luz (LDR), que sinaliza quando o ambiente do
+cofre escurece com o compartimento aberto --- cen\'ario t\'ipico de tentativa
+de adultera\c{c}\~ao em ambientes monitorados. O diagrama Wokwi ficou mais
+enxuto, e o orcamento de GPIOs do C3 \'e melhor aproveitado pelos perif\'ericos
+remanescentes. Caso seja necess\'ario reintroduzir o sensor de porta no
+futuro, GPIO~21 (atualmente reservado pela UART0) seria o candidato natural
+ap\'os redirecionamento do log para o USB-Serial-JTAG.
+
+\subsection{Por que 4$\times$3 e n\~ao 4$\times$4?}
+
+\textbf{Decis\~ao:} O m\'odulo \texttt{wokwi-membrane-keypad} disponibiliza
+12 teclas (0--9, \texttt{*}, \texttt{\#}); a quarta coluna (teclas A--D) n\~ao
+existe.
+
+\textbf{Justificativa:} A interface do cofre s\'o precisa de d\'igitos
+num\'ericos para a senha e dos s\'imbolos \texttt{*} (limpar/trancar manual) e
+\texttt{\#} (confirmar). Reduzir para 4$\times$3 economiza um GPIO (col\\
+umn~4) e elimina a tecla \texttt{C} (backspace) prevista em R2 --- na nova
+UX, a tecla \texttt{*} faz limpeza completa do buffer, suficiente para os
+casos de uso.
+
+\subsection{Timers de Hardware (\texttt{esp\_timer})}
+
+\textbf{Decis\~ao:} Os intervalos de 8\,s (janela aberta) e 20\,s (bloqueio)
+s\~ao implementados com \texttt{esp\_timer\_start\_once}.
+
+\textbf{Justificativa:} O uso de \texttt{vTaskDelay} dentro da
+\texttt{task\_safe\_controller} bloquearia a fila de eventos durante todo o
+intervalo, tornando o sistema incapaz de detectar viola\c{c}\~oes de luz ou
+comandos de fechamento manual via \texttt{*}. O \texttt{esp\_timer} opera em
+contexto de timer task de alta prioridade (independente da controller task) e
+enfileira um evento na fila central ao expirar, permitindo que a MEF reaja
+normalmente sem suspender o consumo da fila. O \texttt{dispatch\_method =
+ESP\_TIMER\_TASK} foi escolhido em vez de \texttt{ESP\_TIMER\_ISR} para que
+o callback rode em contexto de task, onde \texttt{xQueueSend} \'e seguro sem
+varia\c{c}\~ao \texttt{FromISR}.
+
+\subsection{PWM do Servo Motor via LEDC a 50\,Hz}
+
+\textbf{Decis\~ao:} Resolu\c{c}\~ao de 13 bits com frequ\^encia de 50\,Hz.
+
+\textbf{Justificativa:} Servos RC padr\~ao requerem sinal PWM de 50\,Hz
+(per\'iodo de 20\,ms) com largura de pulso entre 0,5\,ms (0\textdegree) e
+2,5\,ms (180\textdegree). Com 13 bits ($2^{13} = 8192$ passos) e per\'iodo de
+20\,ms, cada passo equivale a $20000/8192 \approx 2{,}44$\,\textmu s ---
+abaixo da resolu\c{c}\~ao mec\^anica do SG90 ($\sim$10\,\textmu s/grau),
+portanto suficiente para qualquer posi\c{c}\~ao angular. Resolu\c{c}\~oes
+maiores (14 bits) tamb\'em s\~ao compat\'iveis a 50\,Hz no clock do LEDC do
+C3, mas 13 bits j\'a satisfaz o requisito e mant\'em margem para o clock
+divider.
+
+\subsection{ADC1 para o Sensor de Luz (LDR)}
+
+\textbf{Decis\~ao:} Uso do ADC1, canal 0 (GPIO~0), com aten\c{c}\~ao de
+12~dB e 12 bits de resolu\c{c}\~ao.
+
+\textbf{Justificativa:} No ESP32-C3, o ADC1 \'e compat\'ivel com Wi-Fi ativo
+(diferente do ADC2 do ESP32 cl\'assico). O canal ADC1\_CH0 (GPIO~0) \'e o
+candidato natural para o LDR porque inicia sem pull-up interno por default,
+fornecendo leitura est\'avel de divisor de tens\~ao. A aten\c{c}\~ao de 12~dB
+(equivalente ao antigo 11~dB do ESP32, com a nomenclatura nova
+\texttt{ADC\_ATTEN\_DB\_12} introduzida em vers\~oes recentes do IDF) cobre
+toda a faixa de 0 a 3,3\,V, aproveitando toda a excurs\~ao da tens\~ao no
+divisor resistivo.
+
+\subsection{Edge-trigger no Monitor de Luz}
+
+\textbf{Decis\~ao:} A \texttt{task\_light\_monitor} s\'o enfileira evento na
+\emph{transi\c{c}\~ao} CLARO~$\rightarrow$~ESCURO, n\~ao em todo ciclo escuro.
+
+\textbf{Justificativa:} A amostragem ocorre a cada 500\,ms; em uma janela
+autorizada de 8\,s, level-trigger publicaria at\'e 16 eventos redundantes.
+Edge-trigger transforma ``estado cont\'inuo'' em ``transi\c{c}\~ao'', o que
+casa com o modelo de eventos da MEF e elimina a necessidade de filtro a
+posteriori. O \texttt{safe\_controller} ainda mant\'em a \emph{flag}
+\texttt{s\_intrusion\_already\_reported} como salvaguarda para o caso de
+m\'ultiplas transi\c{c}\~oes durante a mesma janela.
+
+\subsection{Amostragem Ativa do LDR ao Abrir o Cofre}
+
+\textbf{Decis\~ao:} A fun\c{c}\~ao \texttt{unlock\_safe()} l\^e o LDR
+imediatamente ap\'os abrir; se j\'a est\'a escuro, emite
+\texttt{LIGHT\_DROP\_INTRUSION} em vez de \texttt{SAFE\_OPENED}.
+
+\textbf{Justificativa:} Dois problemas s\~ao resolvidos com essa amostragem:
+(1) \emph{edge-trigger gap}: se o ambiente j\'a est\'a escuro antes da senha
+correta, o \texttt{task\_light\_monitor} n\~ao vai gerar nova transi\c{c}\~ao
+e ningu\'em alertaria; (2) \emph{deduplica\c{c}\~ao}: evitar enviar
+\texttt{SAFE\_OPENED} seguido de \texttt{LIGHT\_DROP\_INTRUSION} para o mesmo
+evento f\'isico --- duas requisi\c{c}\~oes HTTP e potencialmente dois SMS no
+Twilio para a mesma situa\c{c}\~ao.
+
+\subsection{Filas FreeRTOS e Padr\~ao Single-Writer}
+
+\textbf{Decis\~ao:} Toda comunica\c{c}\~ao entre tasks ocorre exclusivamente via
+\texttt{QueueHandle\_t}; o estado do cofre tem um \'unico writer
+(\texttt{task\_safe\_controller}).
+
+\textbf{Justificativa:} Vari\'aveis globais acessadas por m\'ultiplas tasks
+criam condi\c{c}\~oes de corrida n\~ao-determin\'isticas. Filas do FreeRTOS
+garantem exclus\~ao m\'utua interna, ordena\c{c}\~ao FIFO e bloqueio
+cooperativo do consumidor quando vazia. A escolha adicional de fazer da
+controller task o \emph{\'unico} writer do estado interno
+(\texttt{s\_typed\_password}, \texttt{s\_is\_locked}, etc.) elimina a
+necessidade de mutex: a serializa\c{c}\~ao \'e dada pela fila central. As
+demais tasks (keypad poller, light monitor) e callbacks dos timers \emph{s\'o
+publicam} eventos; nunca leem nem escrevem o estado.
+
+\subsection{Valida\c{c}\~ao de Senha em Tempo Constante}
+
+\textbf{Decis\~ao:} Uso de \texttt{password\_equal\_ct()} no lugar de
+\texttt{strcmp()} ou \texttt{memcmp()}.
+
+\textbf{Justificativa:} A fun\c{c}\~ao \texttt{strcmp()} (e mesmo
+\texttt{memcmp()} em algumas implementa\c{c}\~oes) retorna ap\'os o primeiro
+caractere diferente, criando um canal lateral de temporiza\c{c}\~ao: um
+atacante com acesso a medi\c{c}\~oes de tempo poderia inferir quantos d\'igitos
+iniciais est\~ao corretos. A compara\c{c}\~ao em tempo constante percorre todos
+os caracteres acumulando o XOR em uma vari\'avel \texttt{volatile int} ---
+impedindo o compilador de aplicar \emph{short-circuit} via otimiza\c{c}\~ao
+agressiva. Adicionalmente, \texttt{secure\_zero()} usa \texttt{volatile
+uint8\_t*} para impedir a remo\c{c}\~ao da escrita como \emph{dead store} por
+otimizadores em \texttt{-O2}.
+
+\newpage
+% ============================================================
+\section{C\'odigos Implementados}
+% ============================================================
+
+Esta se\c{c}\~ao apresenta os trechos de c\'odigo mais representativos de cada
+subsistema. O c\'odigo completo est\'a dispon\'ivel no reposit\'orio do projeto
+(\texttt{src/}).
+
+\subsection{Constantes Globais (\texttt{config.h})}
+
+\begin{lstlisting}[caption={config.h -- constantes do sistema (defines C puros)}]
+// config.h
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+// ----- Wi-Fi e backend -----
+#define WIFI_SSID    "Wokwi-GUEST"
+#define WIFI_PASS    ""
+#define BACKEND_URL  "http://host.wokwi.internal:3000/event"
+#define API_TOKEN    "troque-este-token"
+#define DEVICE_ID    "cofre-esp32-c3"
+
+// ----- Senha e regras de acesso -----
+#define CORRECT_PASSWORD     "1234"
+#define PASSWORD_MAX_LENGTH  16
+#define MAX_ATTEMPTS         3
+#define BLOCK_TIME_MS        20000
+#define OPEN_TIME_MS         8000
+
+// ----- Tempos -----
+#define DEBOUNCE_MS          150
+#define HTTP_TIMEOUT_MS      3000
+
+// ----- LDR -----
+#define LIGHT_SENSOR_CHANNEL       0       // ADC1_CH0 = GPIO 0
+#define LIGHT_DARK_THRESHOLD       1000
+#define LIGHT_SAMPLE_INTERVAL_MS   500
+
+// ----- Pinos GPIO (ESP32-C3) -----
+#define KEYPAD_ROW_1_PIN     1
+#define KEYPAD_ROW_2_PIN     2
+#define KEYPAD_ROW_3_PIN     3
+#define KEYPAD_ROW_4_PIN     4
+#define KEYPAD_COL_1_PIN     5
+#define KEYPAD_COL_2_PIN     6
+#define KEYPAD_COL_3_PIN     7
+#define I2C_SDA_PIN          8
+#define I2C_SCL_PIN          9
+#define SERVO_PIN            10
+#define GREEN_LED_PIN        18
+#define RED_LED_PIN          19
+// BUZZER removido - sem GPIO disponivel no C3 sem conflitar com UART0
+
+// ----- Keypad 4x3 -----
+#define KEYPAD_ROWS              4
+#define KEYPAD_COLS              3
+#define KEYPAD_POLL_PERIOD_MS    20
+
+// ----- FreeRTOS -----
+#define TASK_STACK_KEYPAD_BYTES        2048
+#define TASK_STACK_LIGHT_BYTES         2048
+#define TASK_STACK_CONTROLLER_BYTES    4096
+#define TASK_STACK_NETWORK_BYTES       8192
+#define TASK_PRIORITY_KEYPAD           2
+#define TASK_PRIORITY_LIGHT            1
+#define TASK_PRIORITY_CONTROLLER       3
+#define TASK_PRIORITY_NETWORK          1
+#define SAFE_EVENT_QUEUE_DEPTH         16
+#define OUTBOUND_EVENT_QUEUE_DEPTH     8
+\end{lstlisting}
+
+\subsection{Varredura Manual do Teclado Matricial 4$\times$3}
+
+\begin{lstlisting}[caption={hardware/keypad.c -- inicializacao, varredura e debounce}]
+#include "hardware.h"
+#include "config.h"
+#include "driver/gpio.h"
+#include "esp_rom_sys.h"
+#include "esp_timer.h"
+
+static const int row_pins[KEYPAD_ROWS] = {
+    KEYPAD_ROW_1_PIN, KEYPAD_ROW_2_PIN, KEYPAD_ROW_3_PIN, KEYPAD_ROW_4_PIN
+};
+static const int col_pins[KEYPAD_COLS] = {
+    KEYPAD_COL_1_PIN, KEYPAD_COL_2_PIN, KEYPAD_COL_3_PIN
+};
+static const char layout[KEYPAD_ROWS][KEYPAD_COLS] = {
+    {'1', '2', '3'},
+    {'4', '5', '6'},
+    {'7', '8', '9'},
+    {'*', '0', '#'}
+};
+
+static int64_t s_last_press_us = 0;
+static char    s_last_key = 0;
+
+void keypad_init(void) {
+    // Reset explicito antes do config (limpa IO MUX)
+    for (int i = 0; i < KEYPAD_ROWS; i++) gpio_reset_pin(row_pins[i]);
+    for (int i = 0; i < KEYPAD_COLS; i++) gpio_reset_pin(col_pins[i]);
+
+    // Rows: output, default HIGH
+    uint64_t row_mask = 0;
+    for (int i = 0; i < KEYPAD_ROWS; i++) row_mask |= (1ULL << row_pins[i]);
+    gpio_config_t row_cfg = {
+        .pin_bit_mask = row_mask,
+        .mode         = GPIO_MODE_OUTPUT,
+        .pull_up_en   = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&row_cfg);
+    for (int i = 0; i < KEYPAD_ROWS; i++) gpio_set_level(row_pins[i], 1);
+
+    // Cols: input com pull-up (idle HIGH, pressed LOW)
+    uint64_t col_mask = 0;
+    for (int i = 0; i < KEYPAD_COLS; i++) col_mask |= (1ULL << col_pins[i]);
+    gpio_config_t col_cfg = {
+        .pin_bit_mask = col_mask,
+        .mode         = GPIO_MODE_INPUT,
+        .pull_up_en   = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&col_cfg);
+}
+
+char keypad_scan(void) {
+    char detected = 0;
+    for (int r = 0; r < KEYPAD_ROWS && detected == 0; r++) {
+        gpio_set_level(row_pins[r], 0);
+        esp_rom_delay_us(50);            // settling
+        for (int c = 0; c < KEYPAD_COLS; c++) {
+            if (gpio_get_level(col_pins[c]) == 0) {
+                detected = layout[r][c];
+                break;
+            }
+        }
+        gpio_set_level(row_pins[r], 1);
+    }
+    if (detected == 0) {
+        s_last_key = 0;
+        return 0;
+    }
+    // Debounce + supressao de auto-repeat
+    int64_t now = esp_timer_get_time();
+    if (detected != s_last_key ||
+        (now - s_last_press_us) > ((int64_t)DEBOUNCE_MS * 1000)) {
+        s_last_key      = detected;
+        s_last_press_us = now;
+        return detected;
+    }
+    return 0;
+}
+\end{lstlisting}
+
+\subsection{Servo Motor via LEDC (\texttt{driver/ledc.h})}
+
+\begin{lstlisting}[caption={hardware/periph.c -- LEDC 50 Hz / 13 bits para o servo}]
+#include "driver/ledc.h"
+#include "config.h"
+
+#define SERVO_LEDC_TIMER      LEDC_TIMER_0
+#define SERVO_LEDC_CHANNEL    LEDC_CHANNEL_0
+#define SERVO_LEDC_MODE       LEDC_LOW_SPEED_MODE
+#define SERVO_DUTY_0_DEG      205   // pulso 0.5 ms -> lock
+#define SERVO_DUTY_90_DEG     614   // pulso 1.5 ms -> unlock
+
+void servo_init(void) {
+    ledc_timer_config_t timer_cfg = {
+        .speed_mode      = SERVO_LEDC_MODE,
+        .timer_num       = SERVO_LEDC_TIMER,
+        .duty_resolution = LEDC_TIMER_13_BIT,   // 8192 niveis
+        .freq_hz         = 50,
+        .clk_cfg         = LEDC_AUTO_CLK,
+    };
+    ledc_timer_config(&timer_cfg);
+
+    ledc_channel_config_t ch_cfg = {
+        .gpio_num   = SERVO_PIN,
+        .speed_mode = SERVO_LEDC_MODE,
+        .channel    = SERVO_LEDC_CHANNEL,
+        .timer_sel  = SERVO_LEDC_TIMER,
+        .duty       = SERVO_DUTY_0_DEG,    // inicia trancado
+        .hpoint     = 0,
+    };
+    ledc_channel_config(&ch_cfg);
+}
+
+void servo_lock(void) {
+    ledc_set_duty(SERVO_LEDC_MODE, SERVO_LEDC_CHANNEL, SERVO_DUTY_0_DEG);
+    ledc_update_duty(SERVO_LEDC_MODE, SERVO_LEDC_CHANNEL);
+}
+
+void servo_unlock(void) {
+    ledc_set_duty(SERVO_LEDC_MODE, SERVO_LEDC_CHANNEL, SERVO_DUTY_90_DEG);
+    ledc_update_duty(SERVO_LEDC_MODE, SERVO_LEDC_CHANNEL);
+}
+\end{lstlisting}
+
+\subsection{LEDs com Padr\~oes de Blink (substituindo o buzzer)}
+
+\begin{lstlisting}[caption={hardware/periph.c -- LEDs como feedback visual (substitui buzzer)}]
+#include "driver/gpio.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "config.h"
+
+void led_green(bool on) { gpio_set_level(GREEN_LED_PIN, on ? 1 : 0); }
+void led_red(bool on)   { gpio_set_level(RED_LED_PIN,   on ? 1 : 0); }
+
+// Pulso curto do LED verde (feedback de tecla aceita)
+void led_green_pulse(uint32_t duration_ms) {
+    gpio_set_level(GREEN_LED_PIN, 1);
+    vTaskDelay(pdMS_TO_TICKS(duration_ms));
+    gpio_set_level(GREEN_LED_PIN, 0);
+}
+
+// Blink do LED vermelho (feedback de senha incorreta)
+void led_red_blink(uint8_t times, uint32_t on_ms, uint32_t off_ms) {
+    for (uint8_t i = 0; i < times; i++) {
+        gpio_set_level(RED_LED_PIN, 1);
+        vTaskDelay(pdMS_TO_TICKS(on_ms));
+        gpio_set_level(RED_LED_PIN, 0);
+        if (i + 1 < times) vTaskDelay(pdMS_TO_TICKS(off_ms));
+    }
+}
+
+// Blink do LED verde (feedback de limpeza do buffer com '*')
+void led_green_blink(uint8_t times, uint32_t on_ms, uint32_t off_ms) {
+    for (uint8_t i = 0; i < times; i++) {
+        gpio_set_level(GREEN_LED_PIN, 1);
+        vTaskDelay(pdMS_TO_TICKS(on_ms));
+        gpio_set_level(GREEN_LED_PIN, 0);
+        if (i + 1 < times) vTaskDelay(pdMS_TO_TICKS(off_ms));
+    }
+}
+\end{lstlisting}
+
+\subsection{ADC para Leitura do LDR}
+
+\begin{lstlisting}[caption={hardware/periph.c -- leitura ADC1\_CH0 com esp\_adc/adc\_oneshot.h}]
+#include "esp_adc/adc_oneshot.h"
+#include "config.h"
+
+static adc_oneshot_unit_handle_t s_adc1 = NULL;
+
+void ldr_init(void) {
+    adc_oneshot_unit_init_cfg_t init_cfg = {
+        .unit_id = ADC_UNIT_1,           // ADC1: compativel com Wi-Fi
+    };
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&init_cfg, &s_adc1));
+
+    adc_oneshot_chan_cfg_t chan_cfg = {
+        .bitwidth = ADC_BITWIDTH_12,     // 0..4095
+        .atten    = ADC_ATTEN_DB_12,     // faixa 0..3.3 V
+    };
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(
+        s_adc1, LIGHT_SENSOR_CHANNEL, &chan_cfg));
+}
+
+int ldr_read_brightness(void) {
+    int raw = 0;
+    adc_oneshot_read(s_adc1, LIGHT_SENSOR_CHANNEL, &raw);
+    // Inverte: mais luz -> resistencia menor -> raw maior, queremos
+    // que "valor alto = ambiente claro" para legibilidade upstream.
+    return 4095 - raw;
+}
+\end{lstlisting}
+
+\subsection{Task de Monitoramento de Luz com Edge-Trigger}
+
+\begin{lstlisting}[caption={tasks/tasks.c -- task\_light\_monitor com edge-trigger}]
+static void task_light_monitor(void *arg) {
+    (void)arg;
+    bool was_dark = false;
+    for (;;) {
+        int brightness = ldr_read_brightness();
+        bool is_dark   = brightness < LIGHT_DARK_THRESHOLD;
+
+        // Edge-trigger: so dispara na transicao CLARO -> ESCURO.
+        // Se publicassemos a cada amostra escura (500 ms), em uma
+        // janela de 8 s emitiriamos 16 eventos redundantes.
+        if (is_dark && !was_dark) {
+            safe_event_t ev = {
+                .kind = EVT_AMBIENT_LIGHT_DROPPED,
+                .payload.light_level = brightness,
+            };
+            enqueue_safe_event(&ev);
+        }
+        was_dark = is_dark;
+        vTaskDelay(pdMS_TO_TICKS(LIGHT_SAMPLE_INTERVAL_MS));
+    }
+}
+\end{lstlisting}
+
+\subsection{Timers One-Shot e Callbacks (\texttt{esp\_timer.h})}
+
+\begin{lstlisting}[caption={core/safe\_controller.c -- timers one-shot que so enfileiram eventos}]
+#include "esp_timer.h"
+#include "tasks.h"
+
+static esp_timer_handle_t s_authorized_window_timer = NULL;
+static esp_timer_handle_t s_blocked_period_timer    = NULL;
+
+// Callbacks NAO mexem em estado: so enfileiram (single-writer preservado)
+static void on_authorized_window_expired(void *arg) {
+    (void)arg;
+    safe_event_enqueue_authorized_window_expired();
+}
+static void on_blocked_period_expired(void *arg) {
+    (void)arg;
+    safe_event_enqueue_blocked_period_ended();
+}
+
+void safe_controller_init(void) {
+    const esp_timer_create_args_t auth_args = {
+        .callback        = &on_authorized_window_expired,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name            = "auth_window",
+    };
+    ESP_ERROR_CHECK(esp_timer_create(&auth_args, &s_authorized_window_timer));
+
+    const esp_timer_create_args_t blocked_args = {
+        .callback        = &on_blocked_period_expired,
+        .dispatch_method = ESP_TIMER_TASK,
+        .name            = "blocked",
+    };
+    ESP_ERROR_CHECK(esp_timer_create(&blocked_args, &s_blocked_period_timer));
+
+    apply_locked_state(true);
+}
+
+static void start_authorized_window_timer(void) {
+    esp_timer_stop(s_authorized_window_timer);
+    esp_timer_start_once(s_authorized_window_timer,
+                         (uint64_t)OPEN_TIME_MS * 1000);
+}
+\end{lstlisting}
+
+\subsection{Valida\c{c}\~ao em Tempo Constante e Zeragem Segura}
+
+\begin{lstlisting}[caption={core/safe\_controller.c -- password\_equal\_ct e secure\_zero}]
+// Zera memoria com volatile para impedir o compilador de remover
+// como "dead store" durante otimizacao -O2.
+static void secure_zero(void *p, size_t n) {
+    volatile uint8_t *v = (volatile uint8_t *)p;
+    while (n--) *v++ = 0;
+}
+
+// Compara em tempo constante: percorre TODO o buffer e usa XOR
+// acumulado em volatile int para impedir short-circuit do compilador.
+static bool password_equal_ct(const char *typed, size_t len,
+                              const char *expected) {
+    size_t exp_len = strlen(expected);
+    if (len != exp_len) return false;
+    volatile int diff = 0;
+    for (size_t i = 0; i < len; i++) diff |= typed[i] ^ expected[i];
+    return diff == 0;
+}
+
+static void clear_typed_password(void) {
+    secure_zero(s_typed_password, sizeof(s_typed_password));
+    s_typed_length = 0;
+}
+\end{lstlisting}
+
+\subsection{Abertura do Cofre com Amostragem Ativa do LDR}
+
+\begin{lstlisting}[caption={core/safe\_controller.c -- unlock\_safe() com dedup de SMS}]
+static void unlock_safe(void) {
+    s_failed_attempts = 0;
+    s_is_authorized_window = true;
+    s_intrusion_already_reported = false;
+    s_authorized_window_started_at_us = esp_timer_get_time();
+    start_authorized_window_timer();
+
+    led_red(false);
+    apply_locked_state(false);   // servo unlock + LED verde + LCD
+
+    // Amostragem ATIVA do LDR para cobrir:
+    //  1) edge-trigger gap: se ja estava escuro antes da senha correta,
+    //     o light_monitor nao geraria transicao -> ninguem alertaria;
+    //  2) deduplicacao: se ja escuro, emite LIGHT_DROP_INTRUSION em vez
+    //     de SAFE_OPENED -- evita 2 POSTs e 2 SMS quase simultaneos.
+    int initial_brightness = ldr_read_brightness();
+    bool is_initially_dark = initial_brightness < LIGHT_DARK_THRESHOLD;
+    if (is_initially_dark) {
+        safe_handle_ambient_light_dropped(initial_brightness);
+    } else {
+        event_sender_enqueue("SAFE_OPENED", 0);
+    }
+}
+\end{lstlisting}
+
+\subsection{Handler de Tecla Pressionada (MEF principal)}
+
+\begin{lstlisting}[caption={core/safe\_controller.c -- safe\_handle\_key\_pressed (a MEF)}]
+void safe_handle_key_pressed(char key) {
+    if (s_is_blocked) return;            // ignora durante bloqueio
+
+    if (!s_is_locked) {
+        // Cofre aberto: '*' tranca manualmente
+        if (key == '*') {
+            clear_typed_password();
+            s_is_authorized_window = false;
+            esp_timer_stop(s_authorized_window_timer);
+            apply_locked_state(true);
+        }
+        return;
+    }
+
+    // Cofre travado
+    if (key == '*') {
+        clear_typed_password();
+        lcd_show_password_mask(0);
+        led_green_blink(2, 80, 60);      // 2 piscadas verdes curtas
+        return;
+    }
+    if (key == '#') {
+        if (s_typed_length == 0) return;
+        lcd_show("VALIDANDO...", "");
+        led_green_pulse(120);
+        evaluate_typed_password();       // -> unlock_safe() ou deny_access()
+        return;
+    }
+
+    const size_t soft_limit = strlen(CORRECT_PASSWORD);
+    if (key >= '0' && key <= '9' &&
+        s_typed_length < soft_limit &&
+        s_typed_length < PASSWORD_MAX_LENGTH) {
+        s_typed_password[s_typed_length++] = key;
+        s_typed_password[s_typed_length] = '\0';
+        lcd_show_password_mask(s_typed_length);
+        led_green_pulse(60);             // feedback visual de tecla aceita
+    }
+}
+\end{lstlisting}
+
+\subsection{Bootstrap das 4 Tasks e \texttt{app\_main}}
+
+\begin{lstlisting}[caption={tasks/tasks.c + main.c -- bootstrap das 4 tasks}]
+// tasks.c -- spawn das 3 tasks da camada de aplicacao
+void tasks_init(void) {
+    s_safe_event_queue = xQueueCreate(SAFE_EVENT_QUEUE_DEPTH,
+                                      sizeof(safe_event_t));
+    configASSERT(s_safe_event_queue != NULL);
+
+    xTaskCreate(task_keypad_poller,   "keypad",   TASK_STACK_KEYPAD_BYTES,
+                NULL, TASK_PRIORITY_KEYPAD,     NULL);
+    xTaskCreate(task_light_monitor,   "lightMon", TASK_STACK_LIGHT_BYTES,
+                NULL, TASK_PRIORITY_LIGHT,      NULL);
+    xTaskCreate(task_safe_controller, "safeCtrl", TASK_STACK_CONTROLLER_BYTES,
+                NULL, TASK_PRIORITY_CONTROLLER, NULL);
+}
+
+// main.c -- entry point ESP-IDF (sem Arduino setup/loop)
+void app_main(void) {
+    hardware_init();         // LEDs, LCD, keypad, servo, LDR
+    wifi_manager_init();     // STA conecta no Wokwi-GUEST
+    event_sender_init();     // fila HTTP + 4a task (evtSender)
+    safe_controller_init();  // timers + estado inicial TRAVADO
+    tasks_init();            // 3 tasks de aplicacao
+}
+\end{lstlisting}
+
+\newpage
+% ============================================================
+\section{Plano de Testes Aprimorado}
+% ============================================================
+
+\subsection{Metodologia}
+Os testes s\~ao executados no simulador Wokwi integrado ao VS~Code com
+backend Docker em modo \texttt{mock}. Cada caso de teste especifica: o
+requisito funcional (RF) que verifica, as a\c{c}\~oes de entrada, o resultado
+esperado e o m\'etodo de verifica\c{c}\~ao (log serial, observa\c{c}\~ao visual
+no LCD/LEDs, posi\c{c}\~ao do servo, requisi\c{c}\~ao no backend).
+
+\subsection{Casos de Teste}
+
+\begin{longtable}{C{1.0cm}C{1.0cm}L{4.5cm}L{6.5cm}}
+\toprule
+\rowcolor{tabhead}
+\textbf{\color{white}\#} &
+\textbf{\color{white}RF} &
+\textbf{\color{white}A\c{C}\~AO} &
+\textbf{\color{white}RESULTADO ESPERADO} \\
+\midrule
+\endhead
+\rowcolor{tabrow1}
+T01 & 1, 3 & Digitar ``1234'' sem confirmar &
+LCD mostra m\'ascara ``Senha: ****''; LED verde pulsa 60\,ms a cada
+d\'igito; buffer interno (\texttt{s\_typed\_password}) cont\'em ``1234''. \\
+\rowcolor{tabrow2}
+T02 & 1, 2 & Pressionar tecla \texttt{5} e segurar por 2~s &
+Apenas um \texttt{EVT\_KEY\_PRESSED} \'e enfileirado; debounce
+(\texttt{DEBOUNCE\_MS} = 150) suprime auto-repeat. \\
+\rowcolor{tabrow1}
+T03 & 4, 6, 8 & Digitar ``1234'' + \texttt{\#} &
+Servo gira para 90\textdegree; LED verde aceso est\'avel; LCD ``ACESSO
+LIBERADO / * para trancar''; log \texttt{Senha CORRETA - destravando
+cofre}; backend recebe POST \texttt{SAFE\_OPENED}. \\
+\rowcolor{tabrow2}
+T04 & 4 & Digitar ``9999'' + \texttt{\#} &
+LED vermelho pisca 3$\times$ (180/100\,ms); LCD ``SENHA INCORRETA /
+Tentativa 1/3''; \texttt{s\_failed\_attempts} = 1; ap\'os 800\,ms retorna a
+``COFRE TRAVADO''. \\
+\rowcolor{tabrow1}
+T05 & 11, 12 & Digitar 3 senhas erradas seguidas &
+Sistema entra em BLOQUEADO; LCD ``BLOQUEADO! / Aguarde 20s'' est\'atico;
+LED vermelho aceso; backend recebe POST \texttt{TOO\_MANY\_ATTEMPTS} com
+\texttt{attempts}=3; timer 20\,s armado. \\
+\rowcolor{tabrow2}
+T06 & 13 & Aguardar 20~s ap\'os entrar em BLOQUEADO &
+LED vermelho apaga; LCD volta para ``COFRE TRAVADO / Senha:''; aceita
+novas tentativas; \texttt{s\_failed\_attempts} = 0. \\
+\rowcolor{tabrow1}
+T07 & 6, 13 & Acertar a senha e aguardar 8~s sem interagir &
+Servo retorna a 0\textdegree; LED verde apaga; LCD ``COFRE TRAVADO /
+Senha:''; log \texttt{Janela autorizada encerrada - duracao real: $\sim$8000
+ms}. \\
+\rowcolor{tabrow2}
+T08 & 7 & Acertar a senha e pressionar \texttt{*} antes do timeout &
+Cofre tranca imediatamente; servo retorna a 0\textdegree; timer da janela
+autorizada \'e parado (\texttt{esp\_timer\_stop}); LCD ``COFRE TRAVADO''. \\
+\rowcolor{tabrow1}
+T09 & 1, 10 & Pressionar \texttt{*} no estado travado, com buffer cheio &
+Buffer \'e zerado por \texttt{secure\_zero}; LCD ``Senha:'' (sem
+asteriscos); LED verde pisca 2$\times$ (80/60\,ms). \\
+\rowcolor{tabrow2}
+T10 & 5, 14 & Acertar a senha; cobrir o LDR com cofre aberto &
+Edge-trigger detecta CLARO~$\rightarrow$~ESCURO; LED vermelho acende; LCD
+``ALERTA! / AMBIENTE ESCURO''; backend recebe POST
+\texttt{LIGHT\_DROP\_INTRUSION} com brilho atual. \\
+\rowcolor{tabrow1}
+T11 & 15 & Cobrir o LDR antes de digitar; acertar a senha &
+Amostragem ativa em \texttt{unlock\_safe} detecta o escuro imediato; em
+vez de \texttt{SAFE\_OPENED}, backend recebe \emph{apenas}
+\texttt{LIGHT\_DROP\_INTRUSION} (dedup confirmado). \\
+\rowcolor{tabrow2}
+T12 & 14 & Manter o LDR coberto por 10~s com cofre fechado &
+Nenhum evento \'e enfileirado (light\_monitor s\'o publica em
+edge-trigger; o estado n\~ao \'e janela autorizada). \\
+\rowcolor{tabrow1}
+T13 & 8 & Verificar posi\c{c}\~oes do servo com osciloscopio l\'ogico do
+Wokwi &
+Pulso 0,5\,ms quando travado (duty 205); pulso 1,5\,ms quando destravado
+(duty 614); frequ\^encia 50\,Hz $\pm$~0,1\%. \\
+\rowcolor{tabrow2}
+T14 & 4 & Sniffar tempo de resposta entre senha correta e errada &
+Diferen\c{c}a $<$ 1\,\textmu s detect\'avel; valida\c{c}\~ao em tempo
+constante percorre todos os bytes. \\
+\rowcolor{tabrow1}
+T15 & 9 & Reset de hardware + observar LCD &
+LCD inicializa sem caracteres aleat\'orios; sequ\^encia 0x33, 0x32, 0x28
+aplicada; mostra ``COFRE TRAVADO / Senha:''. \\
+\rowcolor{tabrow2}
+T16 & 18 & Acertar senha sem rede &
+\texttt{wifi\_is\_connected()} retorna \texttt{false}; evento
+\texttt{SAFE\_OPENED} \'e descartado com warning, MAS o servo, LED e LCD
+respondem normalmente (l\'ogica local independente da rede). \\
+\rowcolor{tabrow1}
+T17 & 18 & Acertar senha com backend retornando 500 &
+LCD/servo/LED respondem; log \texttt{POST SAFE\_OPENED status=500} ou
+\texttt{POST SAFE\_OPENED falhou}; pr\'oximas requisi\c{c}\~oes n\~ao s\~ao
+bloqueadas. \\
+\rowcolor{tabrow2}
+T18 & 17 & Estressar a fila \texttt{outbound\_queue} (9 eventos r\'apidos) &
+1 evento \'e descartado com \texttt{ESP\_LOGW "Fila cheia, evento
+descartado"}; MEF n\~ao trava. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Crit\'erios de Aceita\c{c}\~ao}
+
+O projeto \'e considerado aprovado quando:
+
+\begin{enumerate}[label=\alph*)]
+    \item Todos os 18 casos de teste acima passam com o sistema rodando no
+          Wokwi por pelo menos 30 minutos sem reset esp\^orado nem
+          \emph{watchdog timeout};
+    \item Os logs serial mostram que cada evento percorre o caminho
+          esperado (produtor $\rightarrow$ fila $\rightarrow$ controller
+          task), com \texttt{ESP\_LOGI} colorido confirmando o tipo de
+          evento e o estado da MEF;
+    \item O backend Docker em modo \texttt{mock} registra os 3 tipos de
+          eventos (\texttt{SAFE\_OPENED}, \texttt{TOO\_MANY\_ATTEMPTS},
+          \texttt{LIGHT\_DROP\_INTRUSION}) com payload v\'alido e header
+          \texttt{Authorization: Bearer} aceito;
+    \item N\~ao h\'a vazamento de tempo de execu\c{c}\~ao detect\'avel entre
+          valida\c{c}\~oes de senha correta e incorreta (T14);
+    \item N\~ao h\'a duplica\c{c}\~ao de SMS em cen\'arios de ambiente escuro
+          (T11).
+\end{enumerate}
+
+\newpage
+% ============================================================
+\section{Conclus\~ao}
+% ============================================================
+
+A entrega R3 consolida o projeto sobre a plataforma ESP32-C3 com firmware em
+C puro e ESP-IDF nativo, eliminando depend\^encias de Arduino e adaptando o
+mapeamento de pinos \`as restri\c{c}\~oes do C3 (15 GPIOs \'uteis, GPIO~11--17
+reservados para flash, GPIO~20--21 para UART0, GPIO~18--19 para USB-Serial-JTAG
+nativo). A simplifica\c{c}\~ao do hardware --- remo\c{c}\~ao do buzzer e do
+sensor de porta, redu\c{c}\~ao do keypad para 4$\times$3 --- foi compensada
+por padr\~oes de feedback visual mais expressivos (blink/pulse dos LEDs) e
+pela manuten\c{c}\~ao da detec\c{c}\~ao de viola\c{c}\~ao via LDR com
+\emph{edge-trigger}.
+
+A arquitetura em 4 tasks com fila central e padr\~ao \emph{single-writer}
+prov\^e isola\c{c}\~ao entre produtores de eventos e o controlador da MEF,
+eliminando a necessidade de mutex sem abrir m\~ao da seguran\c{c}a contra
+condi\c{c}\~oes de corrida. As decis\~oes de seguran\c{c}a defensiva
+(compara\c{c}\~ao em tempo constante, zeragem segura do buffer de senha,
+deduplica\c{c}\~ao de SMS no instante da abertura) refletem a postura de tratar
+o cofre como sistema cr\'itico de autentica\c{c}\~ao, n\~ao apenas como
+demonstra\c{c}\~ao acad\^emica.
+
+\newpage
+% ============================================================
+% REFERENCIAS (ABNT NBR 6023:2018)
+% Espacamento simples, alinhamento a esquerda, linha em branco entre entradas
+% ============================================================
+\section*{REFER\^ENCIAS}
+\addcontentsline{toc}{section}{REFER\^ENCIAS}
+
+\begingroup
+\singlespacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{12pt}
+
+\noindent
+AMAZON WEB SERVICES. \textbf{FreeRTOS Kernel Reference Manual}. [\textit{S.\
+l.}]: AWS, [2024]. Dispon\'ivel em:
+\url{https://www.freertos.org/Documentation/RTOS_book.html}. Acesso em: 29
+maio 2026.
+
+\noindent
+BEZERRA, E. A.; FERNANDES, G. \textbf{Notas de aula da disciplina EEL7035
+-- Microprocessadores e Microcontroladores}. Florian\'opolis: Universidade
+Federal de Santa Catarina, 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{Analog to Digital Converter (ADC) oneshot mode
+driver}. In: ESP-IDF Programming Guide. Shanghai: Espressif Systems, 2024.
+Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/adc_oneshot.html}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP32-C3 series datasheet}. Vers\~ao 1.7.
+Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP32-C3 technical reference manual}.
+Vers\~ao 1.1. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://www.espressif.com/sites/default/files/documentation/esp32-c3_technical_reference_manual_en.pdf}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP-IDF Programming Guide}: vers\~ao 5.x.
+Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/}. Acesso
+em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{ESP Timer (high resolution timer) API reference}.
+In: ESP-IDF Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel
+em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/system/esp_timer.html}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{GPIO \& RTC GPIO API reference}. In: ESP-IDF
+Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/gpio.html}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{Inter-Integrated Circuit (I2C) API reference}.
+In: ESP-IDF Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel
+em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/i2c.html}.
+Acesso em: 29 maio 2026.
+
+\noindent
+ESPRESSIF SYSTEMS. \textbf{LED Control (LEDC) API reference}. In: ESP-IDF
+Programming Guide. Shanghai: Espressif Systems, 2024. Dispon\'ivel em:
+\url{https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/ledc.html}.
+Acesso em: 29 maio 2026.
+
+\noindent
+HITACHI SEMICONDUCTOR. \textbf{HD44780U (LCD-II) dot matrix liquid crystal
+display controller/driver}: datasheet. [\textit{S.\ l.}]: Hitachi, 1998.
+Dispon\'ivel em: \url{https://www.sparkfun.com/datasheets/LCD/HD44780.pdf}.
+Acesso em: 29 maio 2026.
+
+\noindent
+KOCHER, P. C. Timing attacks on implementations of Diffie-Hellman, RSA, DSS,
+and other systems. \textbf{In: KOBLITZ, N. (ed.). Advances in Cryptology --
+CRYPTO '96}. Lecture Notes in Computer Science, v. 1109. Berlin: Springer,
+1996. p. 104--113.
+
+\noindent
+NXP SEMICONDUCTORS. \textbf{PCF8574 remote 8-bit I/O expander for
+I\textsuperscript{2}C-bus}: product data sheet. Rev. 5. Eindhoven: NXP,
+2013. Dispon\'ivel em:
+\url{https://www.nxp.com/docs/en/data-sheet/PCF8574_PCF8574A.pdf}. Acesso
+em: 29 maio 2026.
+
+\noindent
+TWILIO INC. \textbf{Programmable messaging API reference}. San Francisco:
+Twilio, [2024]. Dispon\'ivel em:
+\url{https://www.twilio.com/docs/messaging/api}. Acesso em: 29 maio 2026.
+
+\noindent
+WOKWI. \textbf{Wokwi for VS Code documentation}. [\textit{S.\ l.}]: Wokwi,
+[2024]. Dispon\'ivel em: \url{https://docs.wokwi.com/}. Acesso em: 29 maio
+2026.
+
+\endgroup
+
+\end{document}

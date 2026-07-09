@@ -1,0 +1,5 @@
+[wokwi]
+version = 1
+firmware = ".pio/build/cofre-c3/firmware.bin"
+elf = ".pio/build/cofre-c3/firmware.elf"
+rfc2217ServerPort = 4000

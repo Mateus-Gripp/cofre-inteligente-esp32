@@ -1,0 +1,30 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "hardware/periph.c"
+        "hardware/lcd_hd44780.c"
+        "hardware/keypad.c"
+        "network/wifi_manager.c"
+        "network/event_sender.c"
+        "core/safe_controller.c"
+        "tasks/tasks.c"
+    INCLUDE_DIRS
+        "."
+        "hardware"
+        "network"
+        "core"
+        "tasks"
+    REQUIRES
+        esp_driver_gpio
+        esp_driver_ledc
+        esp_driver_i2c
+        esp_adc
+        esp_event
+        esp_http_client
+        esp_netif
+        esp_timer
+        esp_wifi
+        nvs_flash
+        log
+        freertos
+)

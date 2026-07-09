@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "author": "Mateus",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-c3-devkitm-1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-membrane-keypad",
+      "id": "keypad1",
+      "top": -240,
+      "left": -320,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "top": -210,
+      "left": 120,
+      "attrs": { "pins": "i2c" }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo1",
+      "top": 210,
+      "left": -260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -80,
+      "left": 310,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": -30,
+      "left": 300,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 10,
+      "left": 310,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 60,
+      "left": 300,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": 280,
+      "left": -130,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [ "esp:TX",  "$serialMonitor:RX", "", [] ],
+
+    [ "esp:1",  "keypad1:R1", "green", [ "h0" ] ],
+    [ "esp:2",  "keypad1:R2", "green", [ "h0" ] ],
+    [ "esp:3",  "keypad1:R3", "green", [ "h0" ] ],
+    [ "esp:4",  "keypad1:R4", "green", [ "h0" ] ],
+    [ "esp:5",  "keypad1:C1", "blue",  [ "h0" ] ],
+    [ "esp:6",  "keypad1:C2", "blue",  [ "h0" ] ],
+    [ "esp:7",  "keypad1:C3", "blue",  [ "h0" ] ],
+
+    [ "esp:8", "lcd1:SDA",   "green",  [ "h0" ] ],
+    [ "esp:9", "lcd1:SCL",   "yellow", [ "h0" ] ],
+    [ "esp:3V3", "lcd1:VCC", "red",    [ "h0" ] ],
+    [ "esp:GND.1", "lcd1:GND", "black", [ "h0" ] ],
+
+    [ "esp:10", "servo1:PWM", "orange", [ "h0" ] ],
+    [ "esp:5V", "servo1:V+",  "red",    [ "h0" ] ],
+    [ "esp:GND.2", "servo1:GND", "black", [ "h0" ] ],
+
+    [ "esp:18", "led1:A", "green", [ "h0" ] ],
+    [ "led1:C", "r1:1",   "green", [ "v0" ] ],
+    [ "r1:2",   "esp:GND.1", "black", [ "h0" ] ],
+
+    [ "esp:19", "led2:A", "red", [ "h0" ] ],
+    [ "led2:C", "r2:1",   "red", [ "v0" ] ],
+    [ "r2:2",   "esp:GND.1", "black", [ "h0" ] ],
+
+    [ "esp:3V3",   "ldr1:VCC", "red",    [ "h0" ] ],
+    [ "esp:GND.1", "ldr1:GND", "black",  [ "h0" ] ],
+    [ "esp:0",     "ldr1:AO",  "yellow", [ "h0" ] ]
+  ],
+  "dependencies": {},
+  "serialMonitor": {
+    "display": "always",
+    "newline": "lf"
+  }
+}

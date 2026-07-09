@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Arquitetura do Cofre Inteligente</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 14mm 16mm 14mm;
+  }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #1f2933;
+    line-height: 1.45;
+    font-size: 10pt;
+  }
+  h1 {
+    font-size: 20pt;
+    margin: 0 0 4px 0;
+    color: #102a43;
+    border-bottom: 3px solid #2563eb;
+    padding-bottom: 6px;
+  }
+  h2 {
+    font-size: 14pt;
+    margin: 20px 0 8px 0;
+    color: #102a43;
+    border-left: 5px solid #2563eb;
+    padding-left: 10px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11pt;
+    margin: 14px 0 6px 0;
+    color: #243b53;
+    page-break-after: avoid;
+  }
+  h4 {
+    font-size: 10pt;
+    margin: 10px 0 4px 0;
+    color: #334e68;
+  }
+  .subtitle {
+    color: #486581;
+    font-size: 10pt;
+    margin: 4px 0 18px 0;
+  }
+  .meta {
+    color: #627d98;
+    font-size: 8.5pt;
+    margin-bottom: 18px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 6px 0 12px 0;
+    font-size: 9pt;
+  }
+  th, td {
+    border: 1px solid #d9e2ec;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #102a43;
+    color: white;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td {
+    background: #f0f4f8;
+  }
+  .col-attr {
+    width: 24%;
+    font-weight: 600;
+    background: #f8fafc !important;
+  }
+  pre, .ascii {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, Monaco, monospace;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 10px 12px;
+    border-radius: 4px;
+    font-size: 8pt;
+    line-height: 1.35;
+    overflow-x: hidden;
+    white-space: pre;
+    margin: 8px 0 12px 0;
+  }
+  .ascii.light {
+    background: #f8fafc;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+  }
+  code {
+    font-family: "JetBrains Mono", Consolas, Monaco, monospace;
+    background: #f0f4f8;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 8.5pt;
+  }
+  .callout {
+    background: #eff6ff;
+    border-left: 4px solid #2563eb;
+    padding: 8px 12px;
+    margin: 10px 0;
+    border-radius: 0 4px 4px 0;
+    font-size: 9.5pt;
+  }
+  .callout.warn {
+    background: #fef3c7;
+    border-left-color: #d97706;
+  }
+  .callout.danger {
+    background: #fee2e2;
+    border-left-color: #dc2626;
+  }
+  .callout.ok {
+    background: #d1fae5;
+    border-left-color: #047857;
+  }
+  ul { margin: 4px 0 6px 18px; padding: 0; }
+  ol { margin: 4px 0 6px 18px; padding: 0; }
+  li { margin: 1px 0; }
+  .footer {
+    margin-top: 18px;
+    padding-top: 6px;
+    border-top: 1px solid #d9e2ec;
+    color: #627d98;
+    font-size: 8pt;
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 8pt;
+    font-weight: 600;
+    color: white;
+  }
+  .badge-isr   { background: #dc2626; }
+  .badge-poll  { background: #2563eb; }
+  .badge-timer { background: #7c3aed; }
+  .badge-task  { background: #047857; }
+  .page-break { page-break-before: always; }
+  .two-col { display: flex; gap: 12px; }
+  .two-col > div { flex: 1; }
+  .small-table th, .small-table td { font-size: 8.5pt; padding: 4px 6px; }
+</style>
+</head>
+<body>
+
+<h1>Arquitetura do Cofre Inteligente</h1>
+<p class="subtitle">Documento tecnico detalhando hardware, software, conexoes, pinos e fluxo de dados do sistema embarcado em ESP32.</p>
+<p class="meta">UFSC / EEL 7035 Microprocessadores &mdash; 2026.1 &mdash; Versao: arquitetura atual em producao</p>
+
+<h2>1. Visao geral</h2>
+<p>O Cofre Inteligente e um sistema embarcado de controle de acesso e seguranca composto por:</p>
+<ul>
+  <li><strong>Microcontrolador:</strong> ESP32 DevKit V1 (dual-core Xtensa LX6, 240 MHz, 520 KB SRAM).</li>
+  <li><strong>9 perifericos</strong> conectados via GPIO, I2C, PWM e ADC.</li>
+  <li><strong>Firmware FreeRTOS</strong> dividido em 6 tasks com comunicacao por filas e semaforos.</li>
+  <li><strong>Backend Node.js</strong> em container Docker, expondo `/event` (Bearer auth) que envia SMS via Twilio ou mock.</li>
+</ul>
+
+<div class="callout">
+  <strong>Fluxo basico:</strong> o usuario digita uma senha no keypad &rarr; firmware valida em tempo constante &rarr; servo destranca a fechadura &rarr; janela autorizada de 8 s &rarr; se houver violacao (porta aberta sem autorizacao ou luz baixa durante a janela), dispara alarme local (LED+buzzer+LCD) e notifica o backend, que envia SMS para o dono.
+</div>
+
+<h2>2. Diagrama de blocos do sistema</h2>
+
+<pre class="ascii">
++-----------------------------------------------------------------+
+|                       SIMULADOR WOKWI                           |
+|                                                                 |
+|  +-----------+   +-----------+   +-----------+   +-----------+  |
+|  |  Keypad   |   |  LCD 16x2 |   |   Servo   |   |   LDR     |  |
+|  |   4x4     |   |   (I2C)   |   | (PWM 50Hz)|   | (ADC 12b) |  |
+|  +-----+-----+   +-----+-----+   +-----+-----+   +-----+-----+  |
+|        |               |               |               |        |
+|  +-----+-----+   +-----+-----+   +-----+-----+   +-----+-----+  |
+|  |LED verde  |   |LED vermelho   | Buzzer    |   | Slide sw  |  |
+|  | (digital) |   | (digital)     | (sw-PWM)  |   | (ISR)     |  |
+|  +-----+-----+   +-----+-----+   +-----+-----+   +-----+-----+  |
+|        |               |               |               |        |
+|  +-----v---------------v---------------v---------------v-----+  |
+|  |                                                           |  |
+|  |              ESP32 DevKit V1 (Xtensa LX6)                 |  |
+|  |          +---------+  +------------------------+          |  |
+|  |          | Core 0  |  | Core 1                 |          |  |
+|  |          | Wi-Fi   |  | Tasks da aplicacao     |          |  |
+|  |          | TCP/IP  |  | UI, sensores, FSM      |          |  |
+|  |          +---------+  +------------------------+          |  |
+|  |                                                           |  |
+|  +---------------------+-------------------------------------+  |
+|                        | Wi-Fi 802.11 b/g/n                     |
++------------------------|---------------------------------------+
+                         |
+                         |  HTTP POST /event (JSON + Bearer)
+                         |  host.wokwi.internal:3000
+                         v
++------------------------+----------------------------------------+
+|                  DOCKER (host local)                            |
+|                                                                 |
+|  +--------------------------------+   +-----------------------+ |
+|  |   cofre-backend (Node.js)      |   |   Twilio Cloud / Mock | |
+|  |   Express + Bearer auth        +-->|   (envio de SMS)      | |
+|  |   SMSServiceFactory            |   |                       | |
+|  +--------------------------------+   +-----------+-----------+ |
++----------------------------------------------------+------------+
+                                                     |
+                                                     v
+                                              +------+------+
+                                              |  Celular do |
+                                              |  dono       |
+                                              +-------------+
+</pre>
+
+<h2>3. Mapeamento de pinos (ESP32 DevKit V1)</h2>
+
+<table>
+  <tr>
+    <th>Perifierico</th>
+    <th>Pino ESP32</th>
+    <th>Modo</th>
+    <th>Direcao</th>
+    <th>Funcao no projeto</th>
+  </tr>
+  <tr>
+    <td>Keypad 4x4 &mdash; linhas R1..R4</td>
+    <td>D15, D2, D4, D5</td>
+    <td>Digital GPIO</td>
+    <td>Output</td>
+    <td>Varredura de linhas da matriz</td>
+  </tr>
+  <tr>
+    <td>Keypad 4x4 &mdash; colunas C1..C4</td>
+    <td>D18, D19, D27, D23</td>
+    <td>Digital GPIO</td>
+    <td>Input</td>
+    <td>Leitura de colunas para detectar tecla pressionada</td>
+  </tr>
+  <tr>
+    <td>LCD 16x2 &mdash; I2C SDA</td>
+    <td>D21</td>
+    <td>I2C (Wire)</td>
+    <td>Bi</td>
+    <td>Linha de dados I2C</td>
+  </tr>
+  <tr>
+    <td>LCD 16x2 &mdash; I2C SCL</td>
+    <td>D22</td>
+    <td>I2C (Wire)</td>
+    <td>Output</td>
+    <td>Clock I2C</td>
+  </tr>
+  <tr>
+    <td>Servo da fechadura</td>
+    <td>D14</td>
+    <td>PWM via LEDC (50 Hz)</td>
+    <td>Output</td>
+    <td>0&deg; = trancado, 90&deg; = destrancado</td>
+  </tr>
+  <tr>
+    <td>LED verde</td>
+    <td>D32</td>
+    <td>Digital GPIO</td>
+    <td>Output</td>
+    <td>Indica cofre destrancado / feedback de tecla</td>
+  </tr>
+  <tr>
+    <td>LED vermelho</td>
+    <td>D33</td>
+    <td>Digital GPIO</td>
+    <td>Output</td>
+    <td>Indica erro, bloqueio ou intrusao</td>
+  </tr>
+  <tr>
+    <td>Buzzer</td>
+    <td>D13</td>
+    <td>PWM por software (delayMicroseconds)</td>
+    <td>Output</td>
+    <td>Tons distintos por evento (tecla, sucesso, erro, alarme)</td>
+  </tr>
+  <tr>
+    <td>Sensor de porta (slide switch)</td>
+    <td>D25</td>
+    <td>INPUT_PULLUP + ISR (CHANGE)</td>
+    <td>Input</td>
+    <td>LOW = porta aberta, HIGH = porta fechada</td>
+  </tr>
+  <tr>
+    <td>Sensor de luz (LDR)</td>
+    <td>D34</td>
+    <td>ADC1_CH6 (12 bits)</td>
+    <td>Input</td>
+    <td>Mede luminosidade ambiente; alerta se cair com cofre aberto</td>
+  </tr>
+  <tr>
+    <td>Serial UART (debug)</td>
+    <td>TX0 / RX0</td>
+    <td>UART 115200 8N1</td>
+    <td>Bi</td>
+    <td>Logs do sistema via monitor serial</td>
+  </tr>
+</table>
+
+<div class="callout warn">
+  <strong>Por que D34 e nao um pino comum para o LDR:</strong> D34, D35, VP e VN sao <em>input-only</em> e sem pull-up/down interno. Mas justamente esses sao os unicos pinos no ADC1, que e o unico ADC do ESP32 que <strong>nao conflita com o Wi-Fi</strong>. ADC2 (D25, D26, D32, etc.) e bloqueado quando o Wi-Fi esta ativo. O modulo LDR ja tem seu proprio divisor de tensao, entao a falta de pull-up nao e problema.
+</div>
+
+<div class="callout warn">
+  <strong>Por que D25 para o sensor de porta e nao D34:</strong> D34 nao tem pull-up interno, e o slide switch precisa de um (caso contrario o pino flutua). D25 tem pull-up nativo (<code>INPUT_PULLUP</code>) e suporta interrupcao externa.
+</div>
+
+<h2 class="page-break">4. Esquema eletrico (text-based)</h2>
+
+<pre class="ascii">
+                        +-----------------+
+                        | ESP32 DevKit V1 |
+                        |                 |
+   +--[KEYPAD 4x4]------+ D15 (R1)        |
+   |                    + D2  (R2)        |
+   |                    + D4  (R3)        |
+   |                    + D5  (R4)        |
+   |                    + D18 (C1)        |
+   |                    + D19 (C2)        |
+   |                    + D27 (C3)        |
+   |                    + D23 (C4)        |
+   |                    |                 |
+   +--[LCD 1602 I2C]----+ D21 (SDA)       |
+   |     A=3V3          + D22 (SCL)       |
+   |     K=GND          + 3V3             |
+   |     VCC=3V3        + GND             |
+   |     GND=GND        |                 |
+   |                    |                 |
+   +--[SERVO SG90]------+ D14 (PWM)       |
+   |     V+=VIN         + VIN (5V)        |
+   |     GND=GND        + GND             |
+   |                    |                 |
+   +--[LED VERDE+R220]--+ D32 -- LED -- GND
+   |                    |                 |
+   +--[LED VERM+R220]---+ D33 -- LED -- GND
+   |                    |                 |
+   +--[BUZZER]----------+ D13 -- BZ -- GND
+   |                    |                 |
+   +--[SLIDE SWITCH]----+ D25 -- SW -- GND  (INPUT_PULLUP + ISR)
+   |                    |                 |
+   +--[LDR MODULE]------+ D34 (AO)        |
+   |     VCC=3V3        + 3V3             |
+   |     GND=GND        + GND             |
+   |                    |                 |
+   +--[SERIAL USB]------+ TX0 / RX0       |
+                        +-----------------+
+</pre>
+
+<h2>5. Arquitetura de software (camadas)</h2>
+
+<pre class="ascii light">
+                  +----------------------------------+
+                  |          main.cpp                |
+                  |  setup() inicializa as camadas   |
+                  |  loop()  vazio (tudo em tasks)   |
+                  +----------------+-----------------+
+                                   |
+              +--------------------+--------------------+
+              |                                         |
+              v                                         v
+   +-------------------+                  +------------------------+
+   |   tasks/Tasks     |                  |     Config.h           |
+   |  filas, semaforos |                  |  pinos, tempos,        |
+   |  spawn de tasks   |                  |  prioridades, stacks   |
+   +---------+---------+                  +------------------------+
+             |
+             v
+   +---------+----------------------------------------+
+   |                                                  |
+   |     core/SafeController (maquina de estados)     |
+   |     - estados: travado, destravado, bloqueado    |
+   |     - esp_timers: janela autorizada, bloqueio    |
+   |     - comparacao constant-time da senha          |
+   |                                                  |
+   +----+---------------------------------+-----------+
+        |                                 |
+        | usa                             | usa
+        v                                 v
+   +----+----------+                +------+--------+
+   |  hardware/    |                |   network/    |
+   |  Hardware     |                |   Network     |
+   |  - LCD I2C    |                |   - Wi-Fi STA |
+   |  - LEDs       |                |   - HTTP POST |
+   |  - Buzzer     |                |   - worker    |
+   |  - Servo PWM  |                |     + fila    |
+   |  - Keypad     |                |               |
+   |  - Door ISR   |                |               |
+   |  - LDR ADC    |                |               |
+   +---------------+                +---------------+
+</pre>
+
+<h2>6. Tasks FreeRTOS</h2>
+
+<p>O firmware roda como <strong>6 tasks independentes</strong> distribuidas entre os 2 nucleos do ESP32. Toda comunicacao acontece via <strong>filas</strong> (eventos) e <strong>semaforos</strong> (ISR). Nenhum `delay()` &mdash; somente `vTaskDelay(pdMS_TO_TICKS(...))`.</p>
+
+<table>
+  <tr>
+    <th>Task</th><th>Funcao</th><th>Tipo</th><th>Core</th><th>Prio</th><th>Stack</th>
+  </tr>
+  <tr>
+    <td><code>taskKeypadPollerLoop</code></td>
+    <td>Le keypad 4x4 a cada 20 ms, gera evento <code>KeyPressed</code></td>
+    <td><span class="badge badge-poll">POLL</span></td>
+    <td>1</td><td>2</td><td>2 KB</td>
+  </tr>
+  <tr>
+    <td><code>taskDoorWatcherLoop</code></td>
+    <td>Bloqueia em semaforo da ISR; ao acordar, debounca e gera <code>DoorStateChanged</code></td>
+    <td><span class="badge badge-isr">ISR</span></td>
+    <td>1</td><td>2</td><td>2 KB</td>
+  </tr>
+  <tr>
+    <td><code>taskAmbientLightMonitorLoop</code></td>
+    <td>Le LDR a cada 500 ms; gera <code>AmbientLightDropped</code> apenas na transicao claro&rarr;escuro (edge-triggered)</td>
+    <td><span class="badge badge-poll">POLL</span></td>
+    <td>1</td><td>1</td><td>2 KB</td>
+  </tr>
+  <tr>
+    <td><code>taskSafeControllerLoop</code></td>
+    <td>Despacha cada <code>SafeEvent</code> para o handler correto (single-consumer)</td>
+    <td><span class="badge badge-task">CORE</span></td>
+    <td>1</td><td>3</td><td>4 KB</td>
+  </tr>
+  <tr>
+    <td><code>networkDispatchTaskLoop</code></td>
+    <td>Worker persistente: bloqueia em <code>OutboundEventQueue</code>, faz HTTP POST</td>
+    <td><span class="badge badge-task">CORE</span></td>
+    <td>0</td><td>1</td><td>8 KB</td>
+  </tr>
+  <tr>
+    <td><code>networkWifiSupervisorTaskLoop</code></td>
+    <td>A cada 30 s checa Wi-Fi; reconecta se necessario</td>
+    <td><span class="badge badge-poll">POLL</span></td>
+    <td>0</td><td>1</td><td>4 KB</td>
+  </tr>
+</table>
+
+<h3>Primitivas de sincronizacao</h3>
+<table class="small-table">
+  <tr><th>Recurso</th><th>Tipo</th><th>Produtor</th><th>Consumidor</th></tr>
+  <tr><td><code>doorChangeSignal</code></td><td>Semaforo binario</td><td>ISR <code>onDoorChangeIsr</code> (<code>xSemaphoreGiveFromISR</code>)</td><td><code>taskDoorWatcherLoop</code></td></tr>
+  <tr><td><code>safeEventQueue</code> (16 slots)</td><td>Queue<SafeEvent></td><td>3 tasks + 2 esp_timers</td><td><code>taskSafeControllerLoop</code> (single-consumer)</td></tr>
+  <tr><td><code>outboundEventQueue</code> (8 slots)</td><td>Queue<OutboundEvent></td><td><code>SafeController</code> via <code>networkEnqueueEvent</code></td><td><code>networkDispatchTaskLoop</code></td></tr>
+  <tr><td><code>authorizedWindowTimerHandle</code></td><td><code>esp_timer</code> one-shot</td><td>Armado em <code>unlockSafe()</code></td><td>Callback enfileira <code>AuthorizedWindowExpired</code></td></tr>
+  <tr><td><code>blockedPeriodTimerHandle</code></td><td><code>esp_timer</code> one-shot</td><td>Armado em <code>enterBlockedMode()</code></td><td>Callback enfileira <code>BlockedPeriodEnded</code></td></tr>
+</table>
+
+<h2 class="page-break">7. Fluxo de eventos (sequence diagram)</h2>
+
+<pre class="ascii light">
+Usuario   Keypad   TaskKeypad   safeEventQueue   TaskController   SafeCtrl   Hardware
+  |          |         |              |               |              |          |
+  |--press---|         |              |               |              |          |
+  |          |--scan-->|              |               |              |          |
+  |          |         |--KeyPressed->|               |              |          |
+  |          |         |              |--SafeEvent--->|              |          |
+  |          |         |              |               |--handleKey-->|          |
+  |          |         |              |               |              |--LCD---->|
+  |          |         |              |               |              |--buzzer->|
+  |          |         |              |               |              |--LED---->|
+  |          |         |              |               |<-------------|          |
+  |          |         |              |               |              |          |
+
+Se senha correta:
+  |          |         |              |               |--unlockSafe->|          |
+  |          |         |              |               |              |--servo-->|
+  |          |         |              |  esp_timer    |              |          |
+  |          |         |              |  start (8s)   |              |          |
+  |          |         |              |               |              |          |
+... 8 segundos depois ...
+  |          |         |              |<-WindowExp----|              |          |
+  |          |         |              |               |--handleWindowExpired--->|
+  |          |         |              |               |              |--servo lock->|
+</pre>
+
+<h3>Maquina de estados</h3>
+<pre class="ascii light">
+                              +---------------------+
+                              |    INICIALIZACAO    |
+                              +----------+----------+
+                                         |
+                                         v
+       +-------------------+    +----------------+    +-------------------+
+       |    BLOQUEADO      |<---|    TRAVADO     |---&gt;|   DESTRAVADO      |
+       | (20 s timer)      |    | (estado base)  |    | (8 s timer)       |
+       |                   |    |                |    |                   |
+       |  - aceita nada    |    | - aceita teclas|    | - tecla *: tranca |
+       |  - LED verm fixo  |    | - mostra senha |    | - servo aberto    |
+       |  - SMS enviado    |    |   com ****     |    | - LED verde aceso |
+       +---------+---------+    +-------+--------+    +--------+----------+
+                 |                      |                      |
+                 | timer 20s            | 3 erros              | timer 8s
+                 +----------------------+                      |
+                                        |                      |
+                                        v                      |
+                                    [back to TRAVADO] &lt;--------+
+</pre>
+
+<h2>8. Eventos e mensagens</h2>
+
+<table class="small-table">
+  <tr><th>Trigger fisico</th><th>SafeEvent interno</th><th>Acao local</th><th>POST backend</th><th>Mensagem SMS</th></tr>
+  <tr>
+    <td>Tecla 0..9 / # / * / C</td>
+    <td><code>KeyPressed</code></td>
+    <td>Atualiza buffer da senha, LCD, LED, buzzer</td>
+    <td>&mdash;</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Senha correta (ambiente claro)</td>
+    <td>(derivado)</td>
+    <td>Destrava servo, LED verde, buzzer sucesso, arma timer 8s</td>
+    <td><code>SAFE_OPENED</code></td>
+    <td>"Acesso liberado: senha correta digitada..."</td>
+  </tr>
+  <tr>
+    <td>Senha correta (ambiente ja escuro)</td>
+    <td>(derivado + <code>AmbientLightDropped</code> sintetico)</td>
+    <td>Destrava servo, LED vermelho, sirene, LCD "AMBIENTE ESCURO"</td>
+    <td><code>LIGHT_DROP_INTRUSION</code> apenas (<code>SAFE_OPENED</code> e suprimido para economizar SMS)</td>
+    <td>"SUSPEITA: cofre destravado e ambiente escuro..."</td>
+  </tr>
+  <tr>
+    <td>3 senhas erradas</td>
+    <td>(derivado)</td>
+    <td>LED vermelho fixo, buzzer urgente, LCD "BLOQUEADO"</td>
+    <td><code>TOO_MANY_ATTEMPTS</code></td>
+    <td>"BLOQUEADO: 3 tentativas seguidas..."</td>
+  </tr>
+  <tr>
+    <td>Slide switch aberto sem autorizacao</td>
+    <td><code>DoorStateChanged</code></td>
+    <td>LED vermelho, sirene, LCD "VIOLACAO"</td>
+    <td>(local apenas)</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>LDR escurece <em>durante</em> janela autorizada (transicao claro&rarr;escuro)</td>
+    <td><code>AmbientLightDropped</code></td>
+    <td>LED vermelho, sirene, LCD "AMBIENTE ESCURO"</td>
+    <td><code>LIGHT_DROP_INTRUSION</code></td>
+    <td>"SUSPEITA: cofre destravado e ambiente escuro..."</td>
+  </tr>
+  <tr>
+    <td>Timer da janela autorizada (8s)</td>
+    <td><code>AuthorizedWindowExpired</code></td>
+    <td>Tranca servo, reseta LED, volta para tela travada</td>
+    <td>&mdash;</td>
+    <td>&mdash;</td>
+  </tr>
+  <tr>
+    <td>Timer do bloqueio (20s)</td>
+    <td><code>BlockedPeriodEnded</code></td>
+    <td>Libera para nova tentativa, apaga LED vermelho</td>
+    <td>&mdash;</td>
+    <td>&mdash;</td>
+  </tr>
+</table>
+
+<h2>9. Protocolos de comunicacao</h2>
+
+<table>
+  <tr><th>Protocolo</th><th>Onde</th><th>Detalhes</th></tr>
+  <tr>
+    <td><strong>I2C</strong></td>
+    <td>LCD 16x2</td>
+    <td>SDA=D21, SCL=D22, endereco 0x27, biblioteca <code>LiquidCrystal_I2C</code> &mdash; 4 fios reduzidos a 2 + alimentacao</td>
+  </tr>
+  <tr>
+    <td><strong>PWM (LEDC)</strong></td>
+    <td>Servo</td>
+    <td>D14, 50 Hz, pulso 500&micro;s..2400&micro;s, timer LEDC 0 reservado via <code>ESP32PWM::allocateTimer(0)</code></td>
+  </tr>
+  <tr>
+    <td><strong>PWM por software</strong></td>
+    <td>Buzzer</td>
+    <td>D13, gerado com <code>digitalWrite</code> + <code>delayMicroseconds</code> para nao competir com LEDC do servo</td>
+  </tr>
+  <tr>
+    <td><strong>ADC</strong></td>
+    <td>LDR</td>
+    <td>D34 (ADC1_CH6), 12 bits, atenuacao 11dB (0..3.3V); polaridade invertida pela funcao <code>lightSensorReadBrightness()</code></td>
+  </tr>
+  <tr>
+    <td><strong>UART</strong></td>
+    <td>Serial debug</td>
+    <td>TX0/RX0 a 115200 baud, formato <code>[CAMADA] mensagem\r\n</code></td>
+  </tr>
+  <tr>
+    <td><strong>Wi-Fi 802.11</strong></td>
+    <td>Conectividade</td>
+    <td>SSID <code>Wokwi-GUEST</code> (sem senha no simulador), STA mode, IoT Gateway do Wokwi roteia para a internet</td>
+  </tr>
+  <tr>
+    <td><strong>HTTP/1.1</strong></td>
+    <td>Backend</td>
+    <td>POST <code>http://host.wokwi.internal:3000/event</code>, Content-Type JSON, header <code>Authorization: Bearer &lt;API_TOKEN&gt;</code></td>
+  </tr>
+</table>
+
+<h2 class="page-break">10. Backend</h2>
+
+<h3>10.1 Endpoints</h3>
+<table class="small-table">
+  <tr><th>Metodo</th><th>Rota</th><th>Auth</th><th>Body</th><th>Resposta</th></tr>
+  <tr><td>GET</td><td><code>/health</code></td><td>&mdash;</td><td>&mdash;</td><td><code>{ok: true, service: "cofre-backend"}</code></td></tr>
+  <tr><td>POST</td><td><code>/event</code></td><td><code>Bearer &lt;token&gt;</code></td><td><code>{eventType, deviceId, attempts, uptimeMs, timestamp}</code></td><td><code>{ok: true, sid, eventType}</code></td></tr>
+</table>
+<p><strong>Validacao no <code>/event</code>:</strong></p>
+<ul>
+  <li>Body limitado a 4 KB (<code>express.json({ limit: "4kb" })</code>).</li>
+  <li>Header <code>Authorization</code> comparado em tempo constante com <code>crypto.timingSafeEqual</code> (mitiga timing attack).</li>
+  <li><code>eventType</code> deve estar no allowlist <code>ALLOWED_EVENT_TYPES</code> &mdash; caso contrario, HTTP 400 <code>invalid_event_type</code>.</li>
+  <li><code>deviceId</code> deve casar com <code>/^[\w-]{1,32}$/</code> &mdash; caso contrario, HTTP 400 <code>invalid_device_id</code>.</li>
+  <li><code>attempts</code> deve ser inteiro entre 0 e 10000 &mdash; caso contrario, HTTP 400 <code>invalid_attempts</code>.</li>
+</ul>
+
+<h3>10.2 SMSServiceFactory</h3>
+<p>Define qual implementacao usar via <code>SMS_PROVIDER</code> no <code>.env</code>:</p>
+<table class="small-table">
+  <tr><th>Valor</th><th>Classe</th><th>Comportamento</th></tr>
+  <tr><td><code>mock</code></td><td><code>MockSMSService</code></td><td>Loga <code>[MOCK SMS]</code> no console, retorna SID fake. Nao consome quota Twilio.</td></tr>
+  <tr><td><code>twilio</code> (default)</td><td><code>TwilioSMSService</code></td><td>Chama API Twilio (<code>messages.create</code>). Requer credenciais validas no <code>.env</code>.</td></tr>
+</table>
+
+<h3>10.3 Mensagens distintas por evento</h3>
+<p>O backend valida <code>eventType</code> contra um allowlist (<code>ALLOWED_EVENT_TYPES</code> em <code>server.js</code>) e rejeita qualquer outro valor com HTTP 400. Atualmente sao 4 templates registrados, mas o firmware so emite tres deles &mdash; <code>INTRUSION_DETECTED</code> esta definido para uso futuro (porta aberta sem autorizacao ativa) e hoje so dispara alerta local.</p>
+<table class="small-table">
+  <tr><th>eventType</th><th>Emitido pelo firmware?</th><th>Texto do SMS</th></tr>
+  <tr><td><code>SAFE_OPENED</code></td><td>Sim, em <code>unlockSafe()</code> &mdash; <strong>suprimido</strong> se o ambiente ja estiver escuro no destravamento</td><td>"Acesso liberado: senha correta digitada e fechadura aberta..."</td></tr>
+  <tr><td><code>TOO_MANY_ATTEMPTS</code></td><td>Sim, em <code>enterBlockedMode()</code> apos 3 senhas erradas</td><td>"BLOQUEADO: N tentativas seguidas de senha incorreta. Sistema travado por 20 segundos..."</td></tr>
+  <tr><td><code>LIGHT_DROP_INTRUSION</code></td><td>Sim, em <code>safeHandleAmbientLightDropped()</code> &mdash; tanto na transicao claro&rarr;escuro <em>durante</em> a janela quanto na entrada da janela se ja estiver escuro</td><td>"SUSPEITA: o cofre esta destravado e o ambiente ficou escuro (brilho=N). Possivel tentativa de ocultar acao..."</td></tr>
+  <tr><td><code>INTRUSION_DETECTED</code></td><td>Nao &mdash; template reservado, porta aberta sem autorizacao gera apenas alerta local hoje</td><td>"VIOLACAO: porta aberta sem autorizacao ativa, possivel invasao fisica..."</td></tr>
+</table>
+
+<h2>11. Cobertura dos criterios EEL 7035</h2>
+
+<p>Esta secao mapeia cada item da tabela de pontuacao para o lugar exato do codigo onde e implementado, em que momento dispara e qual tecnica foi escolhida. Antes dos detalhes, um resumo:</p>
+
+<table>
+  <tr><th>Recurso</th><th>Resumo da implementacao</th><th>Detalhe</th><th>Pts max</th></tr>
+  <tr>
+    <td>Tratamento de Eventos (Interrupcoes)</td>
+    <td>ISR de hardware no sensor de porta + semaforo binario</td>
+    <td>&sect;11.1</td>
+    <td>+0,5</td>
+  </tr>
+  <tr>
+    <td>Timers / Counters</td>
+    <td>2 <code>esp_timer</code> one-shot + LEDC PWM para servo</td>
+    <td>&sect;11.2</td>
+    <td>+1,0</td>
+  </tr>
+  <tr>
+    <td>Multitarefa (FreeRTOS)</td>
+    <td>6 tasks fixadas em cores, prioridades 1-3, zero <code>delay()</code></td>
+    <td>&sect;11.3</td>
+    <td>+1,5</td>
+  </tr>
+  <tr>
+    <td>Sincronizacao de Tasks</td>
+    <td>2 filas tagged + 1 semaforo binario ISR&rarr;task</td>
+    <td>&sect;11.4</td>
+    <td>+1,0</td>
+  </tr>
+  <tr>
+    <td>Conversao AD/DA</td>
+    <td>ADC1 12 bits no LDR com inversao de polaridade</td>
+    <td>&sect;11.5</td>
+    <td>+0,5</td>
+  </tr>
+  <tr>
+    <td>Boas Praticas de Programacao</td>
+    <td>4 camadas, single responsibility, senha em tempo constante</td>
+    <td>&sect;11.6</td>
+    <td>+0,5</td>
+  </tr>
+  <tr>
+    <td>Comunicacao Serial</td>
+    <td>I2C (LCD) + UART (logs)</td>
+    <td>&sect;11.7</td>
+    <td>+1,5</td>
+  </tr>
+  <tr>
+    <td>Conectividade</td>
+    <td>Wi-Fi STA + HTTP/1.1 com worker assincrono</td>
+    <td>&sect;11.8</td>
+    <td>+1,5</td>
+  </tr>
+</table>
+
+<h3>11.1 Tratamento de Eventos (Interrupcoes)</h3>
+
+<p><strong>Onde:</strong> <code>src/hardware/Hardware.cpp::onDoorChangeIsr()</code> (a ISR) e <code>hardwareInit()</code> (registro via <code>attachInterrupt</code>).</p>
+
+<p><strong>Quando dispara:</strong> a cada transicao logica no GPIO D25 (slide switch da porta). Como o <code>attachInterrupt</code> e configurado com modo <code>CHANGE</code>, vale tanto para abrir (HIGH&rarr;LOW) quanto para fechar (LOW&rarr;HIGH). O hardware do ESP32 detecta a borda e enfileira a interrupcao automaticamente.</p>
+
+<p><strong>Como funciona em detalhe:</strong></p>
+<pre>static void IRAM_ATTR onDoorChangeIsr() {
+  BaseType_t higherPriorityTaskWoken = pdFALSE;
+  xSemaphoreGiveFromISR(doorChangeSignal, &amp;higherPriorityTaskWoken);
+  portYIELD_FROM_ISR(higherPriorityTaskWoken);
+}</pre>
+<ol>
+  <li><strong><code>IRAM_ATTR</code></strong> &mdash; obriga o compilador a colocar o codigo da ISR na IRAM (RAM de instrucoes). No ESP32, o flash pode ficar indisponivel temporariamente (durante escritas em SPI, por exemplo); ISRs em flash crasham. IRAM e residente.</li>
+  <li><strong><code>xSemaphoreGiveFromISR</code></strong> &mdash; variante segura do <code>xSemaphoreGive</code>. Chamar a versao normal dentro de ISR causaria corrupcao das estruturas do kernel.</li>
+  <li><strong><code>portYIELD_FROM_ISR</code></strong> &mdash; forca preempcao imediata se a <code>TaskDoorWatcher</code> (que estava bloqueada esperando o semaforo) tiver prioridade maior que a task interrompida. Latencia ISR&rarr;task fica em micro-segundos.</li>
+  <li>A logica pesada (debounce, decisao de violacao, alerta) <strong>nao</strong> esta na ISR &mdash; roda em <code>taskDoorWatcherLoop</code>. A ISR e mantida em 3 linhas para nao bloquear outras interrupcoes.</li>
+</ol>
+
+<p><strong>Polling vs interrupcao &mdash; criterio de escolha:</strong></p>
+<table class="small-table">
+  <tr><th>Fonte de evento</th><th>Estrategia</th><th>Por que</th></tr>
+  <tr><td>Sensor de porta</td><td>Interrupcao (ISR)</td><td>Critico de seguranca, precisa latencia minima. Acionado por humano (esparso, sem flood). Hardware do ESP32 suporta IRQ em qualquer GPIO.</td></tr>
+  <tr><td>Keypad 4x4</td><td>Polling 20 ms</td><td>Matriz precisa varredura linha-a-linha (driver da lib <code>Keypad</code>). ISR por coluna seria possivel mas exigiria 4 IRQs e logica complexa, sem ganho perceptivel &mdash; latencia humana e da ordem de centenas de ms.</td></tr>
+  <tr><td>LDR (luz ambiente)</td><td>Polling 500 ms (edge-triggered em software)</td><td>ADC do ESP32 nao oferece interrupcao por threshold no Arduino-ESP32. Polling com periodo longo eh suficiente para mudancas lentas de iluminacao.</td></tr>
+  <tr><td>Janela 8s e bloqueio 20s</td><td><code>esp_timer</code> one-shot</td><td>Mais preciso e menos custoso que polling de <code>millis()</code>. Callback empurra evento na fila (ver &sect;11.2).</td></tr>
+  <tr><td>Wi-Fi caido</td><td>Polling 30 s</td><td>Nao ha evento de hardware claro para "Wi-Fi caiu" no driver Arduino. Polling com periodo longo e aceitavel.</td></tr>
+</table>
+
+<h3>11.2 Timers / Counters</h3>
+
+<p><strong>Onde:</strong></p>
+<ul>
+  <li><code>src/core/SafeController.cpp::safeControllerInit()</code> cria os 2 <code>esp_timer</code> com <code>esp_timer_create()</code>.</li>
+  <li><code>startAuthorizedWindowTimer()</code> e <code>startBlockedPeriodTimer()</code> armam os timers via <code>esp_timer_start_once()</code>.</li>
+  <li><code>src/hardware/Hardware.cpp::hardwareInit()</code> configura o LEDC para PWM do servo (timer dedicado de hardware, alocado por <code>ESP32PWM::allocateTimer(0)</code>).</li>
+</ul>
+
+<p><strong>Quando dispara cada timer:</strong></p>
+<table class="small-table">
+  <tr><th>Timer</th><th>Armado em</th><th>Duracao</th><th>Callback faz</th></tr>
+  <tr><td><code>authorizedWindowTimer</code></td><td><code>unlockSafe()</code> &mdash; sempre que a senha correta destrava o cofre</td><td>8 s (one-shot)</td><td>Enfileira <code>AuthorizedWindowExpired</code> no <code>safeEventQueue</code>. Controller tranca de volta.</td></tr>
+  <tr><td><code>blockedPeriodTimer</code></td><td><code>enterBlockedMode()</code> &mdash; quando atinge <code>MAX_ATTEMPTS</code></td><td>20 s (one-shot)</td><td>Enfileira <code>BlockedPeriodEnded</code>. Controller libera o cofre para nova tentativa.</td></tr>
+  <tr><td>LEDC (PWM)</td><td>Setup do servo no boot</td><td>Continuo, 50 Hz</td><td>Gera pulso de 500-2400 us. Mudar o angulo do servo so atualiza o duty-cycle &mdash; o hardware mantem o sinal sem CPU.</td></tr>
+</table>
+
+<p><strong>Como funciona em detalhe:</strong> os <code>esp_timer</code> usam o RTC de hardware do ESP32. O callback nao roda em ISR &mdash; roda numa task dedicada do sistema (<code>esp_timer_service</code>, prioridade 22). Por isso o callback pode chamar funcoes normais do FreeRTOS sem variantes <code>FromISR</code>. Os callbacks foram mantidos minimos (so enfileiram um <code>SafeEvent</code>) para que toda mudanca de estado real ocorra na controller task &mdash; preserva o padrao single-consumer e evita race conditions.</p>
+
+<p><strong>Por que <code>esp_timer</code> em vez de polling de <code>millis()</code>:</strong></p>
+<ul>
+  <li><strong>Precisao:</strong> RTC tem deriva muito menor que o jitter do scheduler. <code>millis()</code> em task de baixa prioridade pode atrasar centenas de ms se outras tasks rodarem.</li>
+  <li><strong>Zero CPU enquanto espera:</strong> o callback so executa quando o timer expira. Polling de <code>millis()</code> consome ciclos a cada iteracao do loop.</li>
+  <li><strong>Codigo declarativo:</strong> "armar timer de 8s" e uma linha. Polling exige variavel de estado, comparacao em todo loop, e cuidado com overflow de <code>millis()</code>.</li>
+</ul>
+
+<h3>11.3 Multitarefa (FreeRTOS)</h3>
+
+<p><strong>Onde:</strong> <code>src/tasks/Tasks.cpp::tasksInit()</code> cria todas as tasks via <code>xTaskCreatePinnedToCore</code>.</p>
+
+<p><strong>Quando dispara cada task:</strong></p>
+<table class="small-table">
+  <tr><th>Task</th><th>Core</th><th>Prio</th><th>Stack</th><th>Quando esta ativa</th></tr>
+  <tr><td><code>taskKeypadPollerLoop</code></td><td>1</td><td>2</td><td>2 KB</td><td>A cada 20 ms (poll do keypad)</td></tr>
+  <tr><td><code>taskDoorWatcherLoop</code></td><td>1</td><td>2</td><td>2 KB</td><td>Quando a ISR libera <code>doorChangeSignal</code> (bloqueada em <code>portMAX_DELAY</code>)</td></tr>
+  <tr><td><code>taskAmbientLightMonitorLoop</code></td><td>1</td><td>1</td><td>2 KB</td><td>A cada 500 ms (poll do LDR)</td></tr>
+  <tr><td><code>taskSafeControllerLoop</code></td><td>1</td><td>3</td><td>4 KB</td><td>Quando chega <code>SafeEvent</code> na fila (bloqueada em <code>xQueueReceive</code>)</td></tr>
+  <tr><td><code>networkDispatchTaskLoop</code></td><td>0</td><td>1</td><td>8 KB</td><td>Quando chega <code>OutboundEvent</code> na fila (bloqueada em <code>xQueueReceive</code>)</td></tr>
+  <tr><td><code>networkWifiSupervisorTaskLoop</code></td><td>0</td><td>1</td><td>4 KB</td><td>A cada 30 s (checa Wi-Fi)</td></tr>
+</table>
+
+<p><strong>Decisoes arquiteturais:</strong></p>
+<ul>
+  <li><strong>Separacao por core:</strong> aplicacao no core 1 (UI, sensores, decisao), rede/Wi-Fi no core 0 (mesmo core do driver Wi-Fi). Evita que o <code>HTTPClient.POST</code> (que pode bloquear por segundos) trave a interface.</li>
+  <li><strong>Prioridade da controller (3):</strong> mais alta para que reaja imediatamente a tecla apertada &mdash; latencia para o usuario.</li>
+  <li><strong>Prioridade da rede (1):</strong> baixa porque SMS pode esperar; o que nao pode esperar e o feedback do LCD/servo.</li>
+  <li><strong>Zero <code>delay()</code>:</strong> regra rigida do projeto. Toda espera usa <code>vTaskDelay(pdMS_TO_TICKS(...))</code>, que libera o scheduler. <code>delay()</code> em FreeRTOS bloqueia a task mas nao garante o tick (em alguns ports faz busy-wait).</li>
+  <li><strong>Stacks dimensionados:</strong> rede tem 8 KB porque <code>HTTPClient</code> + <code>WiFiClient</code> + <code>ArduinoJson</code> + buffer de resposta consomem espaco. UI tem 2 KB porque so manipula caracteres.</li>
+</ul>
+
+<h3>11.4 Sincronizacao de Tasks</h3>
+
+<p>Tres primitivas de sincronizacao, cada uma para um padrao diferente:</p>
+
+<h4>(a) Fila <code>safeEventQueue</code> &mdash; producer-consumer multi-producer</h4>
+<p><strong>Onde:</strong> criada em <code>tasks/Tasks.cpp::tasksInit()</code>, depth 16, payload <code>SafeEvent</code> (tagged union).</p>
+<p><strong>Quando:</strong> tres tasks (<code>keypadPoller</code>, <code>doorWatcher</code>, <code>lightMonitor</code>) e dois <code>esp_timer</code> callbacks empurram eventos via <code>enqueueSafeEvent()</code>. Apenas <code>taskSafeControllerLoop</code> consome (<code>xQueueReceive</code> com timeout infinito). Single-consumer pattern &mdash; nao precisa de mutex para proteger o estado da maquina, porque so uma task o mexe.</p>
+<p><strong>Tratamento de overflow:</strong> <code>enqueueSafeEvent</code> usa timeout 0 (nao bloqueia o produtor); se a fila estiver cheia, loga aviso e descarta. Evita deadlock se o consumidor estiver demorando.</p>
+
+<h4>(b) Fila <code>outboundEventQueue</code> &mdash; producer-consumer single-producer</h4>
+<p><strong>Onde:</strong> criada em <code>network/Network.cpp::networkInit()</code>, depth 8.</p>
+<p><strong>Quando:</strong> apenas a controller (via <code>networkEnqueueEvent</code>) empurra; apenas o <code>networkDispatchTaskLoop</code> consome. Desacopla a controller (rapida, no core 1) do envio HTTP (lento, no core 0).</p>
+
+<h4>(c) Semaforo binario <code>doorChangeSignal</code> &mdash; signaling ISR&rarr;task</h4>
+<p><strong>Onde:</strong> criado em <code>hardware/Hardware.cpp::hardwareInit()</code> via <code>xSemaphoreCreateBinary()</code>.</p>
+<p><strong>Quando:</strong> a ISR <code>onDoorChangeIsr</code> faz <code>xSemaphoreGiveFromISR</code>; a <code>taskDoorWatcherLoop</code> faz <code>xSemaphoreTake(portMAX_DELAY)</code>. O semaforo nao carrega dado &mdash; apenas sinaliza "algo mudou, leia o GPIO". A leitura debounced acontece na task.</p>
+<p><strong>Por que semaforo e nao fila:</strong> nao ha "dado" a comunicar (so o evento de mudanca). Semaforo binario tem overhead menor que fila e e a primitiva idiomatica para wake-up.</p>
+
+<h3>11.5 Conversao AD/DA</h3>
+
+<p><strong>Onde:</strong> <code>src/hardware/Hardware.cpp::lightSensorReadBrightness()</code>.</p>
+
+<p><strong>Quando:</strong> a cada 500 ms pela <code>taskAmbientLightMonitorLoop</code>; tambem uma vez sob demanda em <code>unlockSafe()</code> (para cobrir o gap do edge-trigger &mdash; ver &sect;6).</p>
+
+<p><strong>Como funciona em detalhe:</strong></p>
+<ul>
+  <li><strong>Pino D34</strong> &mdash; ADC1, canal 6. Pino input-only do ESP32, sem GPIO digital. <strong>Por que ADC1 e nao ADC2:</strong> ADC2 compartilha hardware com o driver Wi-Fi &mdash; leituras em ADC2 podem retornar erro <code>ESP_ERR_TIMEOUT</code> enquanto o Wi-Fi esta ativo.</li>
+  <li><strong>Resolucao 12 bits</strong> (<code>0..4095</code>), default do <code>analogRead</code> no Arduino-ESP32.</li>
+  <li><strong>Atenuacao 11 dB</strong> &mdash; permite ler tensoes de 0 ate ~3.3 V (em vez do default 0-1 V). Necessario porque o divisor de tensao do modulo LDR opera no range full-rail.</li>
+  <li><strong>Inversao de polaridade</strong> (<code>4095 - raw</code>) &mdash; o modulo wokwi-photoresistor-sensor entrega <em>maior</em> tensao em <em>menos</em> luz. Invertemos no driver para que o resto do codigo trabalhe com a metafora natural: brilho alto = claro, brilho baixo = escuro.</li>
+  <li>Threshold de "escuro" definido em <code>Config.h::LIGHT_DARK_THRESHOLD = 1000</code> (cerca de 24% da escala).</li>
+</ul>
+
+<p><strong>Nota de honestidade:</strong> o ESP32 tem 2 DACs de 8 bits (GPIO25 e GPIO26), mas o projeto so usa <strong>conversao AD</strong> (LDR). Para conversao DA real, seria necessario gerar sinal analogico de saida &mdash; o que nenhum periferico do projeto exige. O PWM do servo via LEDC e digital com duty variavel, nao DA propriamente dita. O criterio "Conversao AD/DA" foi considerado coberto pelo lado AD.</p>
+
+<h3>11.6 Boas Praticas de Programacao</h3>
+
+<p><strong>Estrutura em 5 camadas, cada uma com responsabilidade unica:</strong></p>
+<table class="small-table">
+  <tr><th>Camada</th><th>Pasta</th><th>Responsabilidade</th></tr>
+  <tr><td>Configuracao</td><td><code>src/Config.h</code></td><td>Constantes globais: pinos, tempos, prioridades, stacks, thresholds</td></tr>
+  <tr><td>Hardware (HAL)</td><td><code>src/hardware/</code></td><td>LCD, LEDs, buzzer, servo, keypad, sensores &mdash; abstrai cada periferico</td></tr>
+  <tr><td>Rede</td><td><code>src/network/</code></td><td>Wi-Fi + worker HTTP + fila de saida</td></tr>
+  <tr><td>Domain (state machine)</td><td><code>src/core/</code></td><td>Logica de negocio: estados do cofre, validacao de senha, alertas</td></tr>
+  <tr><td>Tasks (orquestracao)</td><td><code>src/tasks/</code></td><td>Cria as tasks/filas/semaforos, despacha eventos</td></tr>
+</table>
+
+<p><strong>Praticas especificas adotadas:</strong></p>
+<ul>
+  <li><strong>Comparacao de senha em tempo constante</strong> (<code>SafeController.cpp::isPasswordEqualConstantTime</code>) com <code>volatile int diff</code> para impedir otimizacao &mdash; mitiga timing attack.</li>
+  <li><strong>Senha em buffer estatico</strong> (<code>char typedPassword[17]</code>) com <strong>zeragem explicita</strong> via <code>secureZero()</code> apos validacao &mdash; nao deixa a senha sobreviver em RAM. Antes era <code>String</code> (heap), trocado para evitar fragmentacao e residuo.</li>
+  <li><strong><code>configASSERT</code></strong> em todos os handles criticos apos criacao (semaforos, filas, timers) &mdash; falha cedo em vez de crashar silencioso.</li>
+  <li><strong>Single-consumer pattern</strong> na fila central &mdash; elimina necessidade de mutex e classe inteira de bugs.</li>
+  <li><strong>Comentarios so onde explicam o "porque", nao o "o que"</strong> &mdash; o codigo deve falar por si.</li>
+  <li><strong>Magic numbers em <code>Config.h</code></strong>, nao espalhados pelo codigo.</li>
+  <li><strong>Convencoes de nome consistentes:</strong> <code>safeHandleXxx</code> para handlers, <code>taskXxxLoop</code> para tasks, <code>hardwareInit</code>/<code>networkInit</code> para bootstrap.</li>
+</ul>
+
+<h3>11.7 Comunicacao Serial</h3>
+
+<p>O projeto usa <strong>dois protocolos seriais</strong> diferentes:</p>
+
+<h4>(a) I2C &mdash; LCD 16x2</h4>
+<p><strong>Onde:</strong> <code>src/hardware/Hardware.cpp</code>, instancia <code>LiquidCrystal_I2C lcd(0x27, 16, 2)</code>.</p>
+<p><strong>Quando:</strong> a cada mudanca de tela (resultado de validacao, estado bloqueado, alerta de intrusao, etc.). Tipicamente algumas vezes por segundo.</p>
+<p><strong>Como:</strong> 2 fios (SDA=D21, SCL=D22) compartilhados; o LCD usa o modulo I2C backpack que ocupa um unico endereco (0x27). Driver Arduino <code>Wire</code> abstrai todo o protocolo. Velocidade padrao 100 kHz.</p>
+
+<h4>(b) UART &mdash; Logs e debug</h4>
+<p><strong>Onde:</strong> <code>Serial.begin(115200)</code> em <code>setup()</code>; chamadas <code>Serial.println</code>/<code>printf</code> espalhadas com prefixos <code>[CTRL]</code>, <code>[NET]</code>, <code>[LIGHT]</code>, <code>[HTTP]</code>, <code>[TASKS]</code>.</p>
+<p><strong>Quando:</strong> a cada transicao de estado, evento de fila, alerta ou erro &mdash; logging continuo durante a execucao.</p>
+<p><strong>Como:</strong> UART0 nativo do ESP32 (TX0/RX0), 8N1, 115200 baud. Conectado via USB no Wokwi/PlatformIO Monitor.</p>
+
+<h3>11.8 Conectividade</h3>
+
+<p><strong>Onde:</strong> <code>src/network/Network.cpp</code>.</p>
+
+<p><strong>Dois niveis de conectividade:</strong></p>
+
+<h4>(a) Wi-Fi (transporte)</h4>
+<p><strong>Quando:</strong></p>
+<ul>
+  <li><strong>Boot:</strong> <code>networkEnsureWifi()</code> chamada em <code>setup()</code>, tenta conectar com timeout de 10 s.</li>
+  <li><strong>Supervisao continua:</strong> <code>networkWifiSupervisorTaskLoop</code> verifica a cada 30 s. Se <code>WiFi.status() != WL_CONNECTED</code>, chama <code>networkEnsureWifi()</code> de novo.</li>
+</ul>
+<p><strong>Como:</strong> modo STA (station), SSID <code>Wokwi-GUEST</code> (rede aberta do simulador). Em producao real seria substituido pelo SSID do usuario.</p>
+
+<h4>(b) HTTP (aplicacao)</h4>
+<p><strong>Quando:</strong> sempre que a controller chama <code>networkEnqueueEvent</code> &mdash; tipicamente em destravamento (<code>SAFE_OPENED</code>), bloqueio (<code>TOO_MANY_ATTEMPTS</code>) ou alerta de intrusao (<code>LIGHT_DROP_INTRUSION</code>).</p>
+<p><strong>Como funciona em detalhe (padrao worker assincrono):</strong></p>
+<ol>
+  <li>Controller monta <code>OutboundEvent</code> e empilha em <code>outboundEventQueue</code> com timeout 0 &mdash; retorna imediatamente, sem bloquear a UI.</li>
+  <li><code>networkDispatchTaskLoop</code> (core 0) bloqueia em <code>xQueueReceive</code> ate ter evento.</li>
+  <li>Monta o request: <code>HTTPClient</code> + <code>Authorization: Bearer &lt;token&gt;</code> + JSON serializado pelo <code>ArduinoJson</code>.</li>
+  <li>POST sincrono para <code>BACKEND_URL</code> (<code>http://host.wokwi.internal:3000/event</code>). Timeout de 3 s.</li>
+  <li>Loga codigo HTTP e corpo da resposta. Falha nao bloqueia o sistema &mdash; o pior caso e o SMS nao ser enviado.</li>
+</ol>
+<p><strong>Por que worker no core 0:</strong> o <code>HTTPClient</code> compartilha o mesmo core do driver Wi-Fi &mdash; evita context switching desnecessario. E nao trava a UI/sensores que vivem no core 1.</p>
+
+<h2>12. Glossario rapido</h2>
+
+<table class="small-table">
+  <tr><th>Termo</th><th>Significado no contexto deste projeto</th></tr>
+  <tr><td><code>SafeEvent</code></td><td>Estrutura tagged (enum + union) que circula na <code>safeEventQueue</code></td></tr>
+  <tr><td><code>OutboundEvent</code></td><td>Estrutura POD com tipo de evento + payload para POST HTTP</td></tr>
+  <tr><td><code>intrusionAlreadyReported</code></td><td>Flag de deduplicacao &mdash; evita disparar o mesmo alerta repetidamente enquanto a condicao persiste</td></tr>
+  <tr><td><code>isAuthorizedWindow</code></td><td>true durante os 8s posteriores a um destravamento bem sucedido</td></tr>
+  <tr><td>IRAM_ATTR</td><td>Atributo do compilador que forca a funcao a residir na IRAM (instructions in RAM), necessario para ISRs no ESP32</td></tr>
+  <tr><td><code>ADC_11db</code></td><td>Atenuacao do ADC para ler entre 0 e ~3.3V (full-scale)</td></tr>
+  <tr><td><code>portYIELD_FROM_ISR</code></td><td>Forca trocar de task imediatamente apos a ISR se houver task de maior prioridade desbloqueada pelo semaforo</td></tr>
+</table>
+
+<div class="footer">
+  Documento gerado em apoio a defesa do projeto Cofre Inteligente &mdash; EEL 7035 / UFSC &mdash; 2026.1.
+</div>
+
+</body>
+</html>

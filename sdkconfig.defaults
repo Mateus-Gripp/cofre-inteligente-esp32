@@ -1,0 +1,10 @@
+# Console UART em pinos default (TX=21, RX=20). GPIO 20 e 21 ficam reservados
+# para a console; nada de aplicacao usa esses pinos (buzzer foi removido para
+# evitar o conflito que tentamos contornar antes sem sucesso).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_LWIP_LOCAL_HOSTNAME="cofre-c3"
+CONFIG_COMPILER_WARN_WRITE_STRINGS=y
+CONFIG_COMPILER_OPTIMIZATION_DEFAULT=y
